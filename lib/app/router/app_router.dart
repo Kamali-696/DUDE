@@ -8,6 +8,7 @@ import '../../features/mood_space/mood_space_screen.dart';
 import '../../features/more/more_screen.dart';
 import '../../features/notes/notes_screen.dart';
 import '../../features/schedule/schedule_screen.dart';
+import '../../features/schedule/subjects_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/tasks/tasks_screen.dart';
 import '../../features/today/today_screen.dart';
@@ -67,7 +68,8 @@ abstract final class AppRouter {
                   path: AppRoutes.schedulePath,
                   name: AppRoutes.scheduleName,
                   builder: (context, state) => ScheduleScreen(
-                    onBackToToday: () => context.goNamed(AppRoutes.todayName),
+                    onOpenSubjects: () =>
+                        context.pushNamed(AppRoutes.subjectsName),
                   ),
                 ),
               ],
@@ -114,36 +116,39 @@ abstract final class AppRouter {
           ],
         ),
         GoRoute(
+          path: AppRoutes.subjectsPath,
+          name: AppRoutes.subjectsName,
+          parentNavigatorKey: rootNavigatorKey,
+          builder: (context, state) =>
+              SubjectsScreen(onBack: () => _goBackOrToday(context)),
+        ),
+        GoRoute(
           path: AppRoutes.tasksPath,
           name: AppRoutes.tasksName,
           parentNavigatorKey: rootNavigatorKey,
-          builder: (context, state) => TasksScreen(
-            onBack: () => _goBackOrToday(context),
-          ),
+          builder: (context, state) =>
+              TasksScreen(onBack: () => _goBackOrToday(context)),
         ),
         GoRoute(
           path: AppRoutes.ideaVaultPath,
           name: AppRoutes.ideaVaultName,
           parentNavigatorKey: rootNavigatorKey,
-          builder: (context, state) => IdeaVaultScreen(
-            onBack: () => _goBackOrToday(context),
-          ),
+          builder: (context, state) =>
+              IdeaVaultScreen(onBack: () => _goBackOrToday(context)),
         ),
         GoRoute(
           path: AppRoutes.moodSpacePath,
           name: AppRoutes.moodSpaceName,
           parentNavigatorKey: rootNavigatorKey,
-          builder: (context, state) => MoodSpaceScreen(
-            onBack: () => _goBackOrToday(context),
-          ),
+          builder: (context, state) =>
+              MoodSpaceScreen(onBack: () => _goBackOrToday(context)),
         ),
         GoRoute(
           path: AppRoutes.settingsPath,
           name: AppRoutes.settingsName,
           parentNavigatorKey: rootNavigatorKey,
-          builder: (context, state) => SettingsScreen(
-            onBack: () => _goBackOrToday(context),
-          ),
+          builder: (context, state) =>
+              SettingsScreen(onBack: () => _goBackOrToday(context)),
         ),
       ],
     );

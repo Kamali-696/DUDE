@@ -27,10 +27,7 @@ void main() {
       var tapped = false;
       await tester.pumpWidget(
         _wrapWithTheme(
-          DudeCard(
-            onTap: () => tapped = true,
-            child: const Text('Card body'),
-          ),
+          DudeCard(onTap: () => tapped = true, child: const Text('Card body')),
         ),
       );
 
@@ -195,10 +192,7 @@ void main() {
             icon: Icons.wb_sunny_outlined,
             title: 'Nothing yet',
             description: 'Everything looks calm.',
-            action: DudeButton(
-              label: 'Retry',
-              onPressed: () => acted = true,
-            ),
+            action: DudeButton(label: 'Retry', onPressed: () => acted = true),
           ),
         ),
       );

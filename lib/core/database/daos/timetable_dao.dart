@@ -20,8 +20,9 @@ class TimetableDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<TimetableEntry?> getEntryById(int id) {
-    return (select(timetableEntries)..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    return (select(
+      timetableEntries,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
   Future<List<TimetableEntry>> getEntriesForDay(
@@ -37,6 +38,19 @@ class TimetableDao extends DatabaseAccessor<AppDatabase>
     return query.get();
   }
 
+  Stream<List<TimetableEntry>> watchEntriesForDay(
+    int dayOfWeek, {
+    bool activeOnly = true,
+  }) {
+    final query = select(timetableEntries)
+      ..where((t) => t.dayOfWeek.equals(dayOfWeek))
+      ..orderBy([(t) => OrderingTerm.asc(t.startTimeMinutes)]);
+    if (activeOnly) {
+      query.where((t) => t.isActive.equals(true));
+    }
+    return query.watch();
+  }
+
   Future<List<TimetableEntry>> getAllEntries({bool activeOnly = true}) {
     final query = select(timetableEntries)
       ..orderBy([
@@ -47,6 +61,18 @@ class TimetableDao extends DatabaseAccessor<AppDatabase>
       query.where((t) => t.isActive.equals(true));
     }
     return query.get();
+  }
+
+  Stream<List<TimetableEntry>> watchAllEntries({bool activeOnly = true}) {
+    final query = select(timetableEntries)
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.dayOfWeek),
+        (t) => OrderingTerm.asc(t.startTimeMinutes),
+      ]);
+    if (activeOnly) {
+      query.where((t) => t.isActive.equals(true));
+    }
+    return query.watch();
   }
 
   Future<bool> updateEntry(TimetableEntry entry) {
@@ -74,6 +100,13 @@ class TimetableDao extends DatabaseAccessor<AppDatabase>
           ..where((t) => t.date.equals(isoDate))
           ..orderBy([(t) => OrderingTerm.asc(t.startTimeMinutes)]))
         .get();
+  }
+
+  Stream<List<TimetableException>> watchExceptionsForDate(String isoDate) {
+    return (select(timetableExceptions)
+          ..where((t) => t.date.equals(isoDate))
+          ..orderBy([(t) => OrderingTerm.asc(t.startTimeMinutes)]))
+        .watch();
   }
 
   Future<bool> updateException(TimetableException exception) {

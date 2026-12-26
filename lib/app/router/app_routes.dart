@@ -10,6 +10,9 @@ abstract final class AppRoutes {
   static const String schedulePath = '/schedule';
   static const String scheduleName = 'schedule';
 
+  static const String subjectsPath = '/subjects';
+  static const String subjectsName = 'subjects';
+
   static const String attendancePath = '/attendance';
   static const String attendanceName = 'attendance';
 

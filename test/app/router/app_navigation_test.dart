@@ -1,18 +1,48 @@
+import 'package:drift/native.dart';
 import 'package:dude/app/app.dart';
 import 'package:dude/app/router/app_router.dart';
 import 'package:dude/app/router/app_routes.dart';
+import 'package:dude/core/database/app_database.dart';
+import 'package:dude/core/database/database_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+Widget _buildTestApp({required AppDatabase db, GoRouter? router, Key? key}) {
+  return ProviderScope(
+    overrides: [appDatabaseProvider.overrideWithValue(db)],
+    child: DudeApp(key: key, router: router),
+  );
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  // Let Drift's async queries emit before settling animations.
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+  await tester.pump(const Duration(milliseconds: 250));
+}
+
+Future<void> _disposeApp(
+  WidgetTester tester,
+  GoRouter router,
+  AppDatabase db,
+) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pump(const Duration(milliseconds: 1));
+  router.dispose();
+  await db.close();
+}
 
 void main() {
   group('AppRouter & bottom navigation', () {
     testWidgets('switches across all 5 bottom navigation destinations', (
       tester,
     ) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
       final router = AppRouter.createRouter();
-      addTearDown(router.dispose);
-      await tester.pumpWidget(DudeApp(router: router));
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildTestApp(db: db, router: router));
+      await _settle(tester);
 
       NavigationBar navBar() =>
           tester.widget<NavigationBar>(find.byType(NavigationBar));
@@ -26,9 +56,9 @@ void main() {
           matching: find.text('Schedule'),
         ),
       );
-      await tester.pumpAndSettle();
+      await _settle(tester);
       expect(navBar().selectedIndex, 1);
-      expect(find.text('Your timetable lives here'), findsOneWidget);
+      expect(find.text('Weekly Timetable'), findsOneWidget);
 
       await tester.tap(
         find.descendant(
@@ -36,7 +66,7 @@ void main() {
           matching: find.text('Attendance'),
         ),
       );
-      await tester.pumpAndSettle();
+      await _settle(tester);
       expect(navBar().selectedIndex, 2);
       expect(find.text('Track attendance effortlessly'), findsOneWidget);
 
@@ -46,7 +76,7 @@ void main() {
           matching: find.text('Notes'),
         ),
       );
-      await tester.pumpAndSettle();
+      await _settle(tester);
       expect(navBar().selectedIndex, 3);
       expect(find.text('A quiet space for your notes'), findsOneWidget);
 
@@ -56,22 +86,24 @@ void main() {
           matching: find.text('More'),
         ),
       );
-      await tester.pumpAndSettle();
+      await _settle(tester);
       expect(navBar().selectedIndex, 4);
       expect(find.text('Explore Dude'), findsOneWidget);
+
+      await _disposeApp(tester, router, db);
     });
 
     testWidgets('preserves Today scroll position when switching tabs', (
       tester,
     ) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
       final router = AppRouter.createRouter();
-      addTearDown(router.dispose);
-      await tester.pumpWidget(DudeApp(router: router));
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildTestApp(db: db, router: router));
+      await _settle(tester);
 
       final listFinder = find.byType(ListView).first;
       await tester.drag(listFinder, const Offset(0, -300));
-      await tester.pumpAndSettle();
+      await _settle(tester);
       final offsetBefore = tester
           .state<ScrollableState>(
             find.descendant(
@@ -89,7 +121,7 @@ void main() {
           matching: find.text('Schedule'),
         ),
       );
-      await tester.pumpAndSettle();
+      await _settle(tester);
 
       await tester.tap(
         find.descendant(
@@ -97,7 +129,7 @@ void main() {
           matching: find.text('Today'),
         ),
       );
-      await tester.pumpAndSettle();
+      await _settle(tester);
 
       final offsetAfter = tester
           .state<ScrollableState>(
@@ -109,17 +141,19 @@ void main() {
           .position
           .pixels;
       expect(offsetAfter, closeTo(offsetBefore, 0.5));
+
+      await _disposeApp(tester, router, db);
     });
 
     testWidgets('More screen opens all 4 secondary screens and navigates back', (
       tester,
     ) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
       final router = AppRouter.createRouter(
         initialLocation: AppRoutes.morePath,
       );
-      addTearDown(router.dispose);
-      await tester.pumpWidget(DudeApp(router: router));
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildTestApp(db: db, router: router));
+      await _settle(tester);
 
       final entries = [
         ('Tasks', 'Stay gently on top of deadlines'),
@@ -131,117 +165,137 @@ void main() {
       for (final (title, heading) in entries) {
         await tester.ensureVisible(find.text(title));
         await tester.tap(find.text(title));
-        await tester.pumpAndSettle();
+        await _settle(tester);
 
         expect(find.text(heading), findsOneWidget);
 
         await tester.tap(find.byTooltip('Back'));
-        await tester.pumpAndSettle();
+        await _settle(tester);
 
         expect(find.text('Explore Dude'), findsOneWidget);
       }
+
+      await _disposeApp(tester, router, db);
     });
 
     testWidgets('Today View all links navigate to matching destinations', (
       tester,
     ) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
       final router = AppRouter.createRouter();
-      addTearDown(router.dispose);
-      await tester.pumpWidget(DudeApp(router: router));
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildTestApp(db: db, router: router));
+      await _settle(tester);
 
       Future<void> tapViewAllForSection(String sectionTitle) async {
         final header = find.text(sectionTitle);
-        await tester.scrollUntilVisible(header, 250);
-        await tester.ensureVisible(header);
-        await tester.pumpAndSettle();
-
-        final headerRow = find.ancestor(
-          of: header,
-          matching: find.byType(Row),
+        final todayScrollable = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        await tester.scrollUntilVisible(
+          header,
+          250,
+          scrollable: todayScrollable,
         );
+        await tester.ensureVisible(header);
+        await _settle(tester);
+
+        final headerRow = find.ancestor(of: header, matching: find.byType(Row));
         final viewAll = find.descendant(
           of: headerRow,
           matching: find.text('View all'),
         );
         await tester.ensureVisible(viewAll);
         await tester.tap(viewAll);
-        await tester.pumpAndSettle();
+        await _settle(tester);
       }
 
       // Schedule
       await tapViewAllForSection("Today's Schedule");
-      expect(find.text('Your timetable lives here'), findsOneWidget);
-      await tester.tap(find.text('Back to Today'));
-      await tester.pumpAndSettle();
+      expect(find.text('Weekly Timetable'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Today'),
+        ),
+      );
+      await _settle(tester);
 
       // Attendance
       await tapViewAllForSection('Attendance Overview');
       expect(find.text('Track attendance effortlessly'), findsOneWidget);
       await tester.tap(find.text('Back to Today'));
-      await tester.pumpAndSettle();
+      await _settle(tester);
 
       // Tasks (pushed above shell)
       await tapViewAllForSection('Upcoming Tasks');
       expect(find.text('Stay gently on top of deadlines'), findsOneWidget);
       await tester.tap(find.text('Go Back'));
-      await tester.pumpAndSettle();
+      await _settle(tester);
       expect(find.text('Upcoming Tasks'), findsOneWidget);
 
       // Notes
       await tapViewAllForSection('Quick Notes');
       expect(find.text('A quiet space for your notes'), findsOneWidget);
+
+      await _disposeApp(tester, router, db);
     });
 
     testWidgets('deep-linked secondary route falls back cleanly to Today', (
       tester,
     ) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
       final router = AppRouter.createRouter(
         initialLocation: AppRoutes.tasksPath,
       );
-      addTearDown(router.dispose);
-      await tester.pumpWidget(DudeApp(router: router));
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildTestApp(db: db, router: router));
+      await _settle(tester);
 
       expect(find.text('Stay gently on top of deadlines'), findsOneWidget);
 
       await tester.tap(find.text('Go Back'));
-      await tester.pumpAndSettle();
+      await _settle(tester);
 
       expect(find.text("Today's Schedule"), findsOneWidget);
+
+      await _disposeApp(tester, router, db);
     });
 
-    testWidgets('renders cleanly across phone and tablet sizes with no overflow', (
-      tester,
-    ) async {
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      tester.view.devicePixelRatio = 1.0;
+    testWidgets(
+      'renders cleanly across phone and tablet sizes with no overflow',
+      (tester) async {
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        tester.view.devicePixelRatio = 1.0;
 
-      for (final size in const [
-        Size(320, 640),
-        Size(390, 844),
-        Size(800, 1280),
-      ]) {
-        tester.view.physicalSize = size;
-        final router = AppRouter.createRouter();
-        await tester.pumpWidget(DudeApp(key: ValueKey(size), router: router));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: 'Today at $size');
+        for (final size in const [
+          Size(320, 640),
+          Size(390, 844),
+          Size(800, 1280),
+        ]) {
+          tester.view.physicalSize = size;
+          final db = AppDatabase.forTesting(NativeDatabase.memory());
+          final router = AppRouter.createRouter();
+          await tester.pumpWidget(
+            _buildTestApp(key: ValueKey(size), db: db, router: router),
+          );
+          await _settle(tester);
+          expect(tester.takeException(), isNull, reason: 'Today at $size');
 
-        await tester.tap(
-          find.descendant(
-            of: find.byType(NavigationBar),
-            matching: find.text('More'),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull, reason: 'More at $size');
+          await tester.tap(
+            find.descendant(
+              of: find.byType(NavigationBar),
+              matching: find.text('More'),
+            ),
+          );
+          await _settle(tester);
+          expect(tester.takeException(), isNull, reason: 'More at $size');
 
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pumpAndSettle();
-        router.dispose();
-      }
-    });
+          await _disposeApp(tester, router, db);
+        }
+      },
+    );
   });
 }

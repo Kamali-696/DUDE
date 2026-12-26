@@ -1,6 +1,10 @@
+import 'package:drift/native.dart';
 import 'package:dude/app/app.dart';
 import 'package:dude/app/router/app_routes.dart';
+import 'package:dude/core/database/app_database.dart';
+import 'package:dude/core/database/database_provider.dart';
 import 'package:dude/core/theme/app_colors.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,7 +12,15 @@ void main() {
   testWidgets('DudeApp configures light, dark, and system themes with router', (
     tester,
   ) async {
-    await tester.pumpWidget(const DudeApp());
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const DudeApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     final materialApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
@@ -24,12 +36,23 @@ void main() {
       materialApp.darkTheme?.extension<DudeColors>()?.lavender,
       AppColors.darkLavender,
     );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
   });
 
   testWidgets('DudeApp starts on the Today dashboard with 5 nav tabs', (
     tester,
   ) async {
-    await tester.pumpWidget(const DudeApp());
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const DudeApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     final navBar = tester.widget<NavigationBar>(find.byType(NavigationBar));
@@ -55,5 +78,8 @@ void main() {
 
     // Sanity check named route constants stay consistent.
     expect(AppRoutes.todayPath, '/today');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
   });
 }

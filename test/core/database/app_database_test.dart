@@ -15,19 +15,25 @@ void main() {
     await db.close();
   });
 
-  test('initializes with schema v1, foreign keys ON, and no fake data', () async {
-    expect(db.schemaVersion, 1);
+  test(
+    'initializes with schema v1, foreign keys ON, and no fake data',
+    () async {
+      expect(db.schemaVersion, 1);
 
-    final fkResult = await db.customSelect('PRAGMA foreign_keys').getSingle();
-    expect(fkResult.data.values.first, 1);
+      final fkResult = await db.customSelect('PRAGMA foreign_keys').getSingle();
+      expect(fkResult.data.values.first, 1);
 
-    expect(await db.subjectsDao.getAllSubjects(includeArchived: true), isEmpty);
-    expect(await db.tasksDao.getAllTasks(includeArchived: true), isEmpty);
-    expect(await db.notesDao.getAllNotes(includeArchived: true), isEmpty);
-    expect(await db.ideasDao.getAllIdeas(), isEmpty);
-    expect(await db.moodDao.getAllMoodEntries(), isEmpty);
-    expect(await db.settingsDao.getAllSettings(), isEmpty);
-  });
+      expect(
+        await db.subjectsDao.getAllSubjects(includeArchived: true),
+        isEmpty,
+      );
+      expect(await db.tasksDao.getAllTasks(includeArchived: true), isEmpty);
+      expect(await db.notesDao.getAllNotes(includeArchived: true), isEmpty);
+      expect(await db.ideasDao.getAllIdeas(), isEmpty);
+      expect(await db.moodDao.getAllMoodEntries(), isEmpty);
+      expect(await db.settingsDao.getAllSettings(), isEmpty);
+    },
+  );
 
   group('Subjects & validation', () {
     test('inserts, retrieves, updates, and archives subjects', () async {
@@ -83,201 +89,214 @@ void main() {
       );
 
       await expectLater(
-        () => db.subjectsDao.insertSubject(
-          SubjectsCompanion.insert(name: '   '),
-        ),
+        () =>
+            db.subjectsDao.insertSubject(SubjectsCompanion.insert(name: '   ')),
         throwsA(isA<SqliteException>()),
       );
     });
   });
 
   group('Timetable & exceptions', () {
-    test('links timetable entries to subjects and validates times/days', () async {
-      final subjectId = await db.subjectsDao.insertSubject(
-        SubjectsCompanion.insert(name: 'Operating Systems'),
-      );
+    test(
+      'links timetable entries to subjects and validates times/days',
+      () async {
+        final subjectId = await db.subjectsDao.insertSubject(
+          SubjectsCompanion.insert(name: 'Operating Systems'),
+        );
 
-      final entryId = await db.timetableDao.insertEntry(
-        TimetableEntriesCompanion.insert(
-          dayOfWeek: 1,
-          subjectId: subjectId,
-          startTimeMinutes: 9 * 60,
-          endTimeMinutes: 10 * 60,
-          isLab: const Value(true),
-        ),
-      );
-
-      final mondayEntries = await db.timetableDao.getEntriesForDay(1);
-      expect(mondayEntries, hasLength(1));
-      expect(mondayEntries.first.id, entryId);
-      expect(mondayEntries.first.isLab, isTrue);
-
-      // Invalid day of week
-      await expectLater(
-        () => db.timetableDao.insertEntry(
+        final entryId = await db.timetableDao.insertEntry(
           TimetableEntriesCompanion.insert(
-            dayOfWeek: 8,
+            dayOfWeek: 1,
+            subjectId: subjectId,
+            startTimeMinutes: 9 * 60,
+            endTimeMinutes: 10 * 60,
+            isLab: const Value(true),
+          ),
+        );
+
+        final mondayEntries = await db.timetableDao.getEntriesForDay(1);
+        expect(mondayEntries, hasLength(1));
+        expect(mondayEntries.first.id, entryId);
+        expect(mondayEntries.first.isLab, isTrue);
+
+        // Invalid day of week
+        await expectLater(
+          () => db.timetableDao.insertEntry(
+            TimetableEntriesCompanion.insert(
+              dayOfWeek: 8,
+              subjectId: subjectId,
+              startTimeMinutes: 540,
+              endTimeMinutes: 600,
+            ),
+          ),
+          throwsA(isA<SqliteException>()),
+        );
+
+        // End time before or equal to start time
+        await expectLater(
+          () => db.timetableDao.insertEntry(
+            TimetableEntriesCompanion.insert(
+              dayOfWeek: 2,
+              subjectId: subjectId,
+              startTimeMinutes: 600,
+              endTimeMinutes: 600,
+            ),
+          ),
+          throwsA(isA<SqliteException>()),
+        );
+      },
+    );
+
+    test(
+      'records substitute/extra exceptions without altering weekly slot',
+      () async {
+        final originalSubject = await db.subjectsDao.insertSubject(
+          SubjectsCompanion.insert(name: 'Math'),
+        );
+        final substituteSubject = await db.subjectsDao.insertSubject(
+          SubjectsCompanion.insert(name: 'Physics'),
+        );
+
+        final slotId = await db.timetableDao.insertEntry(
+          TimetableEntriesCompanion.insert(
+            dayOfWeek: 2,
+            subjectId: originalSubject,
+            startTimeMinutes: 600,
+            endTimeMinutes: 660,
+          ),
+        );
+
+        await db.timetableDao.insertException(
+          TimetableExceptionsCompanion.insert(
+            date: '2026-12-29',
+            exceptionType: TimetableExceptionType.substitute,
+            timetableEntryId: Value(slotId),
+            subjectId: Value(substituteSubject),
+            reason: const Value('Faculty swap'),
+          ),
+        );
+
+        // Original recurring timetable slot must still point to Math.
+        final slot = await db.timetableDao.getEntryById(slotId);
+        expect(slot!.subjectId, originalSubject);
+
+        final exceptions = await db.timetableDao.getExceptionsForDate(
+          '2026-12-29',
+        );
+        expect(exceptions, hasLength(1));
+        expect(exceptions.first.subjectId, substituteSubject);
+      },
+    );
+  });
+
+  group('Attendance', () {
+    test(
+      'excludes pending and cancelled classes from percentage math',
+      () async {
+        final subjectId = await db.subjectsDao.insertSubject(
+          SubjectsCompanion.insert(name: 'DBMS Lab'),
+        );
+
+        // Initially zero conducted classes -> percentage is null.
+        final emptySummary = await db.attendanceDao.getSummaryForSubject(
+          subjectId,
+        );
+        expect(emptySummary.conducted, 0);
+        expect(emptySummary.percentage, isNull);
+
+        // 1 lab present, 1 absent, 1 cancelled, 1 unmarked/pending
+        await db.attendanceDao.insertRecord(
+          AttendanceRecordsCompanion.insert(
+            subjectId: subjectId,
+            date: '2026-12-01',
+            status: const Value(AttendanceStatus.present),
+          ),
+        );
+        await db.attendanceDao.insertRecord(
+          AttendanceRecordsCompanion.insert(
+            subjectId: subjectId,
+            date: '2026-12-02',
+            status: const Value(AttendanceStatus.absent),
+          ),
+        );
+        await db.attendanceDao.insertRecord(
+          AttendanceRecordsCompanion.insert(
+            subjectId: subjectId,
+            date: '2026-12-03',
+            status: const Value(AttendanceStatus.cancelled),
+          ),
+        );
+        // Default status when omitted must stay `pending`.
+        final pendingId = await db.attendanceDao.insertRecord(
+          AttendanceRecordsCompanion.insert(
+            subjectId: subjectId,
+            date: '2026-12-04',
+          ),
+        );
+        expect(
+          (await db.attendanceDao.getRecordById(pendingId))!.status,
+          AttendanceStatus.pending,
+        );
+
+        final summary = await db.attendanceDao.getSummaryForSubject(subjectId);
+        expect(summary.present, 1);
+        expect(summary.absent, 1);
+        expect(summary.cancelled, 1);
+        expect(summary.pending, 1);
+        expect(summary.conducted, 2);
+        expect(summary.percentage, 50.0);
+      },
+    );
+
+    test(
+      'validates status and prevents duplicate weekly slot attendance',
+      () async {
+        final subjectId = await db.subjectsDao.insertSubject(
+          SubjectsCompanion.insert(name: 'Networks'),
+        );
+        final slotId = await db.timetableDao.insertEntry(
+          TimetableEntriesCompanion.insert(
+            dayOfWeek: 3,
             subjectId: subjectId,
             startTimeMinutes: 540,
             endTimeMinutes: 600,
           ),
-        ),
-        throwsA(isA<SqliteException>()),
-      );
+        );
 
-      // End time before or equal to start time
-      await expectLater(
-        () => db.timetableDao.insertEntry(
-          TimetableEntriesCompanion.insert(
-            dayOfWeek: 2,
-            subjectId: subjectId,
-            startTimeMinutes: 600,
-            endTimeMinutes: 600,
+        await expectLater(
+          () => db.attendanceDao.insertRecord(
+            AttendanceRecordsCompanion.insert(
+              subjectId: subjectId,
+              date: '2026-12-09',
+              status: const Value('excused'),
+            ),
           ),
-        ),
-        throwsA(isA<SqliteException>()),
-      );
-    });
+          throwsA(isA<SqliteException>()),
+        );
 
-    test('records substitute/extra exceptions without altering weekly slot', () async {
-      final originalSubject = await db.subjectsDao.insertSubject(
-        SubjectsCompanion.insert(name: 'Math'),
-      );
-      final substituteSubject = await db.subjectsDao.insertSubject(
-        SubjectsCompanion.insert(name: 'Physics'),
-      );
-
-      final slotId = await db.timetableDao.insertEntry(
-        TimetableEntriesCompanion.insert(
-          dayOfWeek: 2,
-          subjectId: originalSubject,
-          startTimeMinutes: 600,
-          endTimeMinutes: 660,
-        ),
-      );
-
-      await db.timetableDao.insertException(
-        TimetableExceptionsCompanion.insert(
-          date: '2026-12-29',
-          exceptionType: TimetableExceptionType.substitute,
-          timetableEntryId: Value(slotId),
-          subjectId: Value(substituteSubject),
-          reason: const Value('Faculty swap'),
-        ),
-      );
-
-      // Original recurring timetable slot must still point to Math.
-      final slot = await db.timetableDao.getEntryById(slotId);
-      expect(slot!.subjectId, originalSubject);
-
-      final exceptions = await db.timetableDao.getExceptionsForDate(
-        '2026-12-29',
-      );
-      expect(exceptions, hasLength(1));
-      expect(exceptions.first.subjectId, substituteSubject);
-    });
-  });
-
-  group('Attendance', () {
-    test('excludes pending and cancelled classes from percentage math', () async {
-      final subjectId = await db.subjectsDao.insertSubject(
-        SubjectsCompanion.insert(name: 'DBMS Lab'),
-      );
-
-      // Initially zero conducted classes -> percentage is null.
-      final emptySummary = await db.attendanceDao.getSummaryForSubject(subjectId);
-      expect(emptySummary.conducted, 0);
-      expect(emptySummary.percentage, isNull);
-
-      // 1 lab present, 1 absent, 1 cancelled, 1 unmarked/pending
-      await db.attendanceDao.insertRecord(
-        AttendanceRecordsCompanion.insert(
-          subjectId: subjectId,
-          date: '2026-12-01',
-          status: const Value(AttendanceStatus.present),
-        ),
-      );
-      await db.attendanceDao.insertRecord(
-        AttendanceRecordsCompanion.insert(
-          subjectId: subjectId,
-          date: '2026-12-02',
-          status: const Value(AttendanceStatus.absent),
-        ),
-      );
-      await db.attendanceDao.insertRecord(
-        AttendanceRecordsCompanion.insert(
-          subjectId: subjectId,
-          date: '2026-12-03',
-          status: const Value(AttendanceStatus.cancelled),
-        ),
-      );
-      // Default status when omitted must stay `pending`.
-      final pendingId = await db.attendanceDao.insertRecord(
-        AttendanceRecordsCompanion.insert(
-          subjectId: subjectId,
-          date: '2026-12-04',
-        ),
-      );
-      expect(
-        (await db.attendanceDao.getRecordById(pendingId))!.status,
-        AttendanceStatus.pending,
-      );
-
-      final summary = await db.attendanceDao.getSummaryForSubject(subjectId);
-      expect(summary.present, 1);
-      expect(summary.absent, 1);
-      expect(summary.cancelled, 1);
-      expect(summary.pending, 1);
-      expect(summary.conducted, 2);
-      expect(summary.percentage, 50.0);
-    });
-
-    test('validates status and prevents duplicate weekly slot attendance', () async {
-      final subjectId = await db.subjectsDao.insertSubject(
-        SubjectsCompanion.insert(name: 'Networks'),
-      );
-      final slotId = await db.timetableDao.insertEntry(
-        TimetableEntriesCompanion.insert(
-          dayOfWeek: 3,
-          subjectId: subjectId,
-          startTimeMinutes: 540,
-          endTimeMinutes: 600,
-        ),
-      );
-
-      await expectLater(
-        () => db.attendanceDao.insertRecord(
-          AttendanceRecordsCompanion.insert(
-            subjectId: subjectId,
-            date: '2026-12-09',
-            status: const Value('excused'),
-          ),
-        ),
-        throwsA(isA<SqliteException>()),
-      );
-
-      await db.attendanceDao.insertRecord(
-        AttendanceRecordsCompanion.insert(
-          subjectId: subjectId,
-          date: '2026-12-09',
-          timetableEntryId: Value(slotId),
-          status: const Value(AttendanceStatus.present),
-        ),
-      );
-
-      // Duplicate entry for exact same slot and date must fail.
-      await expectLater(
-        () => db.attendanceDao.insertRecord(
+        await db.attendanceDao.insertRecord(
           AttendanceRecordsCompanion.insert(
             subjectId: subjectId,
             date: '2026-12-09',
             timetableEntryId: Value(slotId),
-            status: const Value(AttendanceStatus.absent),
+            status: const Value(AttendanceStatus.present),
           ),
-        ),
-        throwsA(isA<SqliteException>()),
-      );
-    });
+        );
+
+        // Duplicate entry for exact same slot and date must fail.
+        await expectLater(
+          () => db.attendanceDao.insertRecord(
+            AttendanceRecordsCompanion.insert(
+              subjectId: subjectId,
+              date: '2026-12-09',
+              timetableEntryId: Value(slotId),
+              status: const Value(AttendanceStatus.absent),
+            ),
+          ),
+          throwsA(isA<SqliteException>()),
+        );
+      },
+    );
 
     test('archiving a subject preserves all attendance history', () async {
       final subjectId = await db.subjectsDao.insertSubject(
@@ -300,63 +319,75 @@ void main() {
   });
 
   group('Foreign-key enforcement & transactions', () {
-    test('blocks deleting a subject referenced by attendance or timetable', () async {
-      final subjectId = await db.subjectsDao.insertSubject(
-        SubjectsCompanion.insert(name: 'AI'),
-      );
-      await db.attendanceDao.insertRecord(
-        AttendanceRecordsCompanion.insert(
-          subjectId: subjectId,
-          date: '2026-12-11',
-          status: const Value(AttendanceStatus.present),
-        ),
-      );
-
-      await expectLater(
-        () => db.subjectsDao.deleteSubjectById(subjectId),
-        throwsA(isA<SqliteException>()),
-      );
-    });
-
-    test('rolls back timetable exception when attendance insert fails', () async {
-      final subjectId = await db.subjectsDao.insertSubject(
-        SubjectsCompanion.insert(name: 'Cloud'),
-      );
-
-      await expectLater(
-        () => db.attendanceDao.recordWithException(
-          exception: TimetableExceptionsCompanion.insert(
-            date: '2026-12-15',
-            exceptionType: TimetableExceptionType.extra,
-            subjectId: Value(subjectId),
-          ),
-          attendance: AttendanceRecordsCompanion.insert(
+    test(
+      'blocks deleting a subject referenced by attendance or timetable',
+      () async {
+        final subjectId = await db.subjectsDao.insertSubject(
+          SubjectsCompanion.insert(name: 'AI'),
+        );
+        await db.attendanceDao.insertRecord(
+          AttendanceRecordsCompanion.insert(
             subjectId: subjectId,
-            date: '2026-12-15',
-            // Invalid status triggers CHECK failure and rollback.
-            status: const Value('invalid_status'),
+            date: '2026-12-11',
+            status: const Value(AttendanceStatus.present),
           ),
-        ),
-        throwsA(isA<SqliteException>()),
-      );
+        );
 
-      expect(await db.timetableDao.getExceptionsForDate('2026-12-15'), isEmpty);
-    });
+        await expectLater(
+          () => db.subjectsDao.deleteSubjectById(subjectId),
+          throwsA(isA<SqliteException>()),
+        );
+      },
+    );
 
-    test('rolls back note insert when an attached image path is blank', () async {
-      await expectLater(
-        () => db.notesDao.insertNoteWithImages(
-          note: NotesCompanion.insert(
-            title: const Value('Lecture 1'),
-            content: const Value('Rollback test'),
+    test(
+      'rolls back timetable exception when attendance insert fails',
+      () async {
+        final subjectId = await db.subjectsDao.insertSubject(
+          SubjectsCompanion.insert(name: 'Cloud'),
+        );
+
+        await expectLater(
+          () => db.attendanceDao.recordWithException(
+            exception: TimetableExceptionsCompanion.insert(
+              date: '2026-12-15',
+              exceptionType: TimetableExceptionType.extra,
+              subjectId: Value(subjectId),
+            ),
+            attendance: AttendanceRecordsCompanion.insert(
+              subjectId: subjectId,
+              date: '2026-12-15',
+              // Invalid status triggers CHECK failure and rollback.
+              status: const Value('invalid_status'),
+            ),
           ),
-          imagePaths: const ['/valid/path.png', '   '],
-        ),
-        throwsA(isA<SqliteException>()),
-      );
+          throwsA(isA<SqliteException>()),
+        );
 
-      expect(await db.notesDao.getAllNotes(includeArchived: true), isEmpty);
-    });
+        expect(
+          await db.timetableDao.getExceptionsForDate('2026-12-15'),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'rolls back note insert when an attached image path is blank',
+      () async {
+        await expectLater(
+          () => db.notesDao.insertNoteWithImages(
+            note: NotesCompanion.insert(
+              title: const Value('Lecture 1'),
+              content: const Value('Rollback test'),
+            ),
+            imagePaths: const ['/valid/path.png', '   '],
+          ),
+          throwsA(isA<SqliteException>()),
+        );
+
+        expect(await db.notesDao.getAllNotes(includeArchived: true), isEmpty);
+      },
+    );
   });
 
   group('Notes & note images', () {
@@ -404,7 +435,10 @@ void main() {
 
       await db.tasksDao.setArchived(id, archived: true);
       expect(await db.tasksDao.getAllTasks(), isEmpty);
-      expect(await db.tasksDao.getAllTasks(includeArchived: true), hasLength(1));
+      expect(
+        await db.tasksDao.getAllTasks(includeArchived: true),
+        hasLength(1),
+      );
     });
 
     test('inserts ideas, updates status, and rejects invalid status', () async {
