@@ -192,6 +192,29 @@ abstract final class AppTheme {
         space: AppSpacing.lg,
       ),
       iconTheme: IconThemeData(color: primaryText, size: 22),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 76,
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        indicatorColor: brightness == Brightness.light
+            ? dudeColors.lavender
+            : dudeColors.lavender.withValues(alpha: 0.22),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final isSelected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            size: 24,
+            color: isSelected ? primary : secondaryText,
+          );
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final isSelected = states.contains(WidgetState.selected);
+          return textTheme.labelMedium?.copyWith(
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            color: isSelected ? primary : secondaryText,
+          );
+        }),
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: primaryText,

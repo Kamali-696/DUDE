@@ -1,18 +1,21 @@
 import 'package:dude/app/app.dart';
+import 'package:dude/app/router/app_routes.dart';
 import 'package:dude/core/theme/app_colors.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('DudeApp configures light, dark, and system themes', (
+  testWidgets('DudeApp configures light, dark, and system themes with router', (
     tester,
   ) async {
     await tester.pumpWidget(const DudeApp());
+    await tester.pumpAndSettle();
 
     final materialApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(materialApp.themeMode, ThemeMode.system);
     expect(materialApp.theme?.brightness, Brightness.light);
     expect(materialApp.darkTheme?.brightness, Brightness.dark);
+    expect(materialApp.routerConfig, isNotNull);
     expect(
       materialApp.theme?.extension<DudeColors>()?.lavender,
       AppColors.lightLavender,
@@ -23,32 +26,34 @@ void main() {
     );
   });
 
-  testWidgets('DudeApp renders the temporary design preview screen', (
+  testWidgets('DudeApp starts on the Today dashboard with 5 nav tabs', (
     tester,
   ) async {
     await tester.pumpWidget(const DudeApp());
-
-    expect(find.text('Dude Design Preview'), findsOneWidget);
-    expect(find.text('Pastel Colors'), findsOneWidget);
-  });
-
-  testWidgets('Design preview toggles between System, Light, and Dark modes', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const DudeApp());
-
-    expect(find.text('System'), findsOneWidget);
-
-    await tester.tap(find.text('System'));
     await tester.pumpAndSettle();
-    expect(find.text('Light'), findsOneWidget);
 
-    await tester.tap(find.text('Light'));
-    await tester.pumpAndSettle();
-    expect(find.text('Dark'), findsOneWidget);
+    final navBar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(navBar.selectedIndex, 0);
+    expect(navBar.destinations.length, 5);
 
-    await tester.tap(find.text('Dark'));
-    await tester.pumpAndSettle();
-    expect(find.text('System'), findsOneWidget);
+    expect(find.text("Today's Schedule"), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Attendance Overview'), 300);
+    expect(find.text('Attendance Overview'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Upcoming Tasks'), 300);
+    expect(find.text('Upcoming Tasks'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Quick Notes'), 300);
+    expect(find.text('Quick Notes'), findsOneWidget);
+
+    // Confirm secondary destinations are not inside the bottom bar.
+    final navFinder = find.byType(NavigationBar);
+    for (final label in ['Tasks', 'Idea Vault', 'MoodSpace', 'Settings']) {
+      expect(
+        find.descendant(of: navFinder, matching: find.text(label)),
+        findsNothing,
+      );
+    }
+
+    // Sanity check named route constants stay consistent.
+    expect(AppRoutes.todayPath, '/today');
   });
 }
