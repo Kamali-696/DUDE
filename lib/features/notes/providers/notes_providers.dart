@@ -2,11 +2,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
+import '../data/note_image_storage.dart';
 import '../data/notes_repository.dart';
 
 /// Repository provider backed by the shared [appDatabaseProvider].
 final notesRepositoryProvider = Provider<NotesRepository>((ref) {
   return NotesRepository(ref.watch(appDatabaseProvider));
+});
+
+/// Persistent app-managed storage for note images.
+final noteImageStorageProvider = Provider<NoteImageStorage>((ref) {
+  return NoteImageStorage();
+});
+
+/// Camera & gallery picker provider (override in tests with a fake picker).
+final noteImagePickerProvider = Provider<NoteImagePicker>((ref) {
+  return DeviceNoteImagePicker(storage: ref.watch(noteImageStorageProvider));
 });
 
 /// Current search query entered on the Notes screen.

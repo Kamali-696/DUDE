@@ -319,10 +319,11 @@ class _NoteEditorDialog extends ConsumerStatefulWidget {
 class _NoteEditorDialogState extends ConsumerState<_NoteEditorDialog> {
   late final TextEditingController _titleController;
   late final TextEditingController _contentController;
-  final _imagePathController = TextEditingController();
   late List<String> _imagePaths;
+  final List<String> _unsavedAddedPaths = [];
   int? _subjectId;
   String? _error;
+  bool _picking = false;
   bool _saving = false;
 
   @override
@@ -342,28 +343,72 @@ class _NoteEditorDialogState extends ConsumerState<_NoteEditorDialog> {
   void dispose() {
     _titleController.dispose();
     _contentController.dispose();
-    _imagePathController.dispose();
     super.dispose();
   }
 
-  void _addImagePath() {
-    if (_imagePaths.length >= NotesRepository.maxImagesPerNote) {
-      setState(() {
-        _error =
-            'Maximum ${NotesRepository.maxImagesPerNote} images allowed per note.';
-      });
+  Future<void> _pickImage({required bool fromCamera}) async {
+    if (_imagePaths.length >= NotesRepository.maxImagesPerNote || _picking) {
       return;
     }
-    final path = _imagePathController.text.trim();
-    if (path.isEmpty) {
-      setState(() => _error = 'Enter a local image file path.');
-      return;
-    }
+
     setState(() {
-      _imagePaths.add(path);
-      _imagePathController.clear();
+      _picking = true;
       _error = null;
     });
+
+    try {
+      final picker = ref.read(noteImagePickerProvider);
+      final savedPath = fromCamera
+          ? await picker.pickFromCamera()
+          : await picker.pickFromGallery();
+
+      if (!mounted) return;
+      if (savedPath != null) {
+        if (_imagePaths.length >= NotesRepository.maxImagesPerNote) {
+          await ref.read(noteImageStorageProvider).deleteImageFile(savedPath);
+          setState(() {
+            _error =
+                'Maximum ${NotesRepository.maxImagesPerNote} images allowed per note.';
+            _picking = false;
+          });
+          return;
+        }
+        setState(() {
+          _imagePaths.add(savedPath);
+          _unsavedAddedPaths.add(savedPath);
+          _picking = false;
+        });
+      } else {
+        setState(() => _picking = false);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Could not add image: $e';
+        _picking = false;
+      });
+    }
+  }
+
+  Future<void> _removeImageAt(int index) async {
+    final removed = _imagePaths[index];
+    setState(() {
+      _imagePaths.removeAt(index);
+      _error = null;
+    });
+    // If the user just added this image during this edit session and removes it
+    // before saving, delete the newly copied file to avoid orphans.
+    if (_unsavedAddedPaths.remove(removed)) {
+      await ref.read(noteImageStorageProvider).deleteImageFile(removed);
+    }
+  }
+
+  Future<void> _cancel() async {
+    final storage = ref.read(noteImageStorageProvider);
+    for (final path in _unsavedAddedPaths) {
+      await storage.deleteImageFile(path);
+    }
+    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _save() async {
@@ -389,6 +434,7 @@ class _NoteEditorDialogState extends ConsumerState<_NoteEditorDialog> {
           imagePaths: _imagePaths,
         );
       }
+      _unsavedAddedPaths.clear();
       if (mounted) Navigator.of(context).pop();
     } on NoteValidationException catch (e) {
       setState(() {
@@ -396,6 +442,11 @@ class _NoteEditorDialogState extends ConsumerState<_NoteEditorDialog> {
         _saving = false;
       });
     }
+  }
+
+  String _fileName(String path) {
+    final idx = path.lastIndexOf(RegExp(r'[/\\]'));
+    return idx == -1 ? path : path.substring(idx + 1);
   }
 
   @override
@@ -462,7 +513,7 @@ class _NoteEditorDialogState extends ConsumerState<_NoteEditorDialog> {
                       const SizedBox(width: AppSpacing.xs),
                       Expanded(
                         child: Text(
-                          _imagePaths[i],
+                          _fileName(_imagePaths[i]),
                           style: theme.textTheme.bodySmall,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -471,27 +522,33 @@ class _NoteEditorDialogState extends ConsumerState<_NoteEditorDialog> {
                       IconButton(
                         tooltip: 'Remove image',
                         icon: const Icon(Icons.close_rounded, size: 18),
-                        onPressed: () =>
-                            setState(() => _imagePaths.removeAt(i)),
+                        onPressed: _saving ? null : () => _removeImageAt(i),
                       ),
                     ],
                   ),
                 ),
+              const SizedBox(height: AppSpacing.xs),
             ],
             Row(
               children: [
                 Expanded(
-                  child: DudeTextField(
-                    controller: _imagePathController,
-                    hint: 'Local image path',
-                    enabled: !atLimit,
+                  child: OutlinedButton.icon(
+                    onPressed: (atLimit || _picking || _saving)
+                        ? null
+                        : () => _pickImage(fromCamera: true),
+                    icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                    label: const Text('Camera'),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
-                IconButton.filledTonal(
-                  tooltip: 'Add image',
-                  onPressed: atLimit ? null : _addImagePath,
-                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: (atLimit || _picking || _saving)
+                        ? null
+                        : () => _pickImage(fromCamera: false),
+                    icon: const Icon(Icons.photo_library_outlined, size: 18),
+                    label: const Text('Gallery'),
+                  ),
                 ),
               ],
             ),
@@ -516,11 +573,11 @@ class _NoteEditorDialogState extends ConsumerState<_NoteEditorDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          onPressed: (_saving || _picking) ? null : _cancel,
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: _saving ? null : _save,
+          onPressed: (_saving || _picking) ? null : _save,
           child: Text(isEdit ? 'Save' : 'Add'),
         ),
       ],
