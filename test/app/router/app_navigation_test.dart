@@ -78,7 +78,7 @@ void main() {
       );
       await _settle(tester);
       expect(navBar().selectedIndex, 3);
-      expect(find.text('A quiet space for your notes'), findsOneWidget);
+      expect(find.text('No notes yet'), findsOneWidget);
 
       await tester.tap(
         find.descendant(
@@ -243,7 +243,7 @@ void main() {
 
       // Notes
       await tapViewAllForSection('Quick Notes');
-      expect(find.text('A quiet space for your notes'), findsOneWidget);
+      expect(find.text('No notes yet'), findsOneWidget);
 
       await _disposeApp(tester, router, db);
     });

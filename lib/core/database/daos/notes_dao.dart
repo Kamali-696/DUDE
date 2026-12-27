@@ -48,8 +48,37 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
     return query.get();
   }
 
+  Stream<List<Note>> watchAllNotes({bool includeArchived = false}) {
+    final query = select(notes)
+      ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]);
+    if (!includeArchived) {
+      query.where((t) => t.isArchived.equals(false));
+    }
+    return query.watch();
+  }
+
   Future<bool> updateNote(Note note) {
     return update(notes).replace(note.copyWith(updatedAt: DateTime.now()));
+  }
+
+  /// Updates a note and replaces its ordered image paths in one transaction.
+  Future<void> updateNoteWithImages({
+    required Note note,
+    required List<String> imagePaths,
+  }) {
+    return transaction(() async {
+      await update(notes).replace(note.copyWith(updatedAt: DateTime.now()));
+      await (delete(noteImages)..where((t) => t.noteId.equals(note.id))).go();
+      for (var i = 0; i < imagePaths.length; i++) {
+        await into(noteImages).insert(
+          NoteImagesCompanion.insert(
+            noteId: note.id,
+            filePath: imagePaths[i],
+            displayOrder: Value(i),
+          ),
+        );
+      }
+    });
   }
 
   Future<int> setArchived(int id, {required bool archived}) {
@@ -77,6 +106,12 @@ class NotesDao extends DatabaseAccessor<AppDatabase> with _$NotesDaoMixin {
           ..where((t) => t.noteId.equals(noteId))
           ..orderBy([(t) => OrderingTerm.asc(t.displayOrder)]))
         .get();
+  }
+
+  Stream<List<NoteImage>> watchAllImages() {
+    return (select(noteImages)
+          ..orderBy([(t) => OrderingTerm.asc(t.displayOrder)]))
+        .watch();
   }
 
   Future<int> deleteImageById(int id) {
