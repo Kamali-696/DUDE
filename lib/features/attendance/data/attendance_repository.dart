@@ -61,21 +61,28 @@ class AttendanceRepository {
     return _db.attendanceDao.watchRecordsForDate(isoDate);
   }
 
-  /// Finds the existing attendance row matching an [EffectiveClassSession] on a
-  /// given date (by recurring `timetableEntryId` or extra `exceptionId`).
+  /// Finds the existing attendance row matching an [EffectiveClassSession] on
+  /// [isoDate] (requires both `date` and `timetableEntryId` / `exceptionId`
+  /// so recurring periods on different weeks never collide).
   static AttendanceRecord? findRecordForSession(
-    List<AttendanceRecord> dayRecords,
-    EffectiveClassSession session,
-  ) {
+    List<AttendanceRecord> records,
+    EffectiveClassSession session, {
+    required String isoDate,
+  }) {
     if (session.timetableEntryId != null) {
-      for (final r in dayRecords) {
-        if (r.timetableEntryId == session.timetableEntryId) return r;
+      for (final r in records) {
+        if (r.date == isoDate &&
+            r.timetableEntryId == session.timetableEntryId) {
+          return r;
+        }
       }
       return null;
     }
     if (session.exceptionId != null) {
-      for (final r in dayRecords) {
-        if (r.timetableExceptionId == session.exceptionId) return r;
+      for (final r in records) {
+        if (r.date == isoDate && r.timetableExceptionId == session.exceptionId) {
+          return r;
+        }
       }
     }
     return null;
@@ -98,7 +105,7 @@ class AttendanceRepository {
 
     final isoDate = ScheduleRepository.toIsoDate(date);
     final dayRecords = await _db.attendanceDao.getRecordsForDate(isoDate);
-    final existing = findRecordForSession(dayRecords, session);
+    final existing = findRecordForSession(dayRecords, session, isoDate: isoDate);
     final cleanRemarks = remarks?.trim();
 
     if (existing != null) {

@@ -178,6 +178,9 @@ class AttendanceScreen extends ConsumerWidget {
                               AttendanceRepository.findRecordForSession(
                                 dayRecords,
                                 sessions[i],
+                                isoDate: ScheduleRepository.toIsoDate(
+                                  selectedDate,
+                                ),
                               )?.status ??
                               AttendanceStatus.pending,
                           onSelectStatus: (status) => _mark(

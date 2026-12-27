@@ -226,4 +226,82 @@ void main() {
     expect(physicsStats.summary.present, 1);
     expect(physicsStats.percentage, 100.0);
   });
+
+  test('keeps separate records for the same recurring slot on different Mondays',
+      () async {
+    final subjectId = await scheduleRepo.createSubject(name: 'Compilers');
+    await scheduleRepo.createTimetableEntry(
+      dayOfWeek: 1, // Monday
+      subjectId: subjectId,
+      startTimeMinutes: 9 * 60,
+      endTimeMinutes: 10 * 60,
+    );
+
+    final monday1 = DateTime(2026, 12, 28);
+    final monday2 = DateTime(2027, 1, 4);
+    final session1 =
+        (await scheduleRepo.getEffectiveScheduleForDate(monday1)).single;
+    final session2 =
+        (await scheduleRepo.getEffectiveScheduleForDate(monday2)).single;
+
+    expect(session1.timetableEntryId, session2.timetableEntryId);
+
+    final id1 = await attendanceRepo.markAttendance(
+      date: monday1,
+      session: session1,
+      status: AttendanceStatus.present,
+    );
+    final id2 = await attendanceRepo.markAttendance(
+      date: monday2,
+      session: session2,
+      status: AttendanceStatus.absent,
+    );
+
+    expect(id2, isNot(id1));
+    expect(
+      (await db.attendanceDao.getRecordById(id1))!.status,
+      AttendanceStatus.present,
+    );
+    expect(
+      (await db.attendanceDao.getRecordById(id2))!.status,
+      AttendanceStatus.absent,
+    );
+
+    // Even when passed multi-date records, lookup matches date AND slot ID.
+    final allRecords = await attendanceRepo.watchAllRecords().first;
+    expect(allRecords, hasLength(2));
+    expect(
+      AttendanceRepository.findRecordForSession(
+        allRecords,
+        session1,
+        isoDate: '2026-12-28',
+      )?.id,
+      id1,
+    );
+    expect(
+      AttendanceRepository.findRecordForSession(
+        allRecords,
+        session2,
+        isoDate: '2027-01-04',
+      )?.id,
+      id2,
+    );
+    expect(
+      AttendanceRepository.findRecordForSession(
+        allRecords,
+        session1,
+        isoDate: '2027-01-11',
+      ),
+      isNull,
+    );
+
+    final stats = AttendanceRepository.computeStats(
+      subjects: await scheduleRepo.getSubjects(),
+      records: allRecords,
+    );
+    expect(stats.overall.present, 1);
+    expect(stats.overall.absent, 1);
+    expect(stats.overall.conducted, 2);
+    expect(stats.overall.percentage, 50.0);
+  });
 }
