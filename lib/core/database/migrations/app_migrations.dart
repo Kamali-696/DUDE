@@ -4,7 +4,7 @@ import 'package:drift/drift.dart';
 ///
 /// Bump this integer whenever tables or columns change, then add the
 /// corresponding upgrade step inside [buildAppMigrationStrategy].
-const int kAppDatabaseSchemaVersion = 2;
+const int kAppDatabaseSchemaVersion = 3;
 
 /// Builds Drift's [MigrationStrategy] with foreign-key enforcement enabled.
 ///
@@ -23,6 +23,32 @@ MigrationStrategy buildAppMigrationStrategy(GeneratedDatabase db) {
           "ALTER TABLE tasks ADD COLUMN priority TEXT NOT NULL DEFAULT 'medium' "
           "CHECK (priority IN ('low', 'medium', 'high'))",
         );
+      }
+      if (from < 3) {
+        // Rebuild `subjects` so `attendance_threshold` is nullable:
+        // NULL = follow global Settings default; non-null = explicit override.
+        await db.customStatement('PRAGMA foreign_keys = OFF');
+        await db.customStatement('''
+          CREATE TABLE subjects_v3 (
+            id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            code TEXT NULL,
+            attendance_threshold REAL NULL,
+            is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+            CHECK (length(trim(name)) > 0),
+            CHECK (attendance_threshold IS NULL OR (attendance_threshold >= 0 AND attendance_threshold <= 100))
+          )
+        ''');
+        await db.customStatement('''
+          INSERT INTO subjects_v3 (id, name, code, attendance_threshold, is_archived)
+          SELECT id, name, code,
+                 CASE WHEN attendance_threshold = 75.0 THEN NULL ELSE attendance_threshold END,
+                 is_archived
+          FROM subjects
+        ''');
+        await db.customStatement('DROP TABLE subjects');
+        await db.customStatement('ALTER TABLE subjects_v3 RENAME TO subjects');
+        await db.customStatement('PRAGMA foreign_keys = ON');
       }
     },
     beforeOpen: (OpeningDetails details) async {

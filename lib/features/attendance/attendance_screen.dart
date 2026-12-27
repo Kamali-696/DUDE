@@ -279,9 +279,9 @@ class _OverallAttendanceCard extends StatelessWidget {
               minHeight: 8,
               backgroundColor: theme.colorScheme.surface.withValues(alpha: 0.6),
               valueColor: AlwaysStoppedAnimation<Color>(
-                pct == null || pct >= 75.0
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.error,
+                stats.meetsThreshold == false
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.primary,
               ),
             ),
           ),
@@ -466,7 +466,7 @@ class _SubjectStatsCard extends StatelessWidget {
                         if (item.subject.code != null &&
                             item.subject.code!.isNotEmpty)
                           item.subject.code!,
-                        'Target ${item.subject.attendanceThreshold.toStringAsFixed(0)}%',
+                        'Target ${item.effectiveThreshold.toStringAsFixed(0)}%',
                         if (item.subject.isArchived) 'Archived',
                       ].join(' · '),
                       style: theme.textTheme.bodySmall,

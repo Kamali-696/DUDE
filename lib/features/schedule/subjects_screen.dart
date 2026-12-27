@@ -129,8 +129,9 @@ class _SubjectsScreenState extends ConsumerState<SubjectsScreen> {
                     const SizedBox(height: AppSpacing.sm),
                 itemBuilder: (context, index) {
                   final subject = visible[index];
-                  final thresholdText =
-                      'Target ${subject.attendanceThreshold.toStringAsFixed(0)}%';
+                  final thresholdText = subject.attendanceThreshold == null
+                      ? 'Uses global target'
+                      : 'Target ${subject.attendanceThreshold!.toStringAsFixed(0)}%';
                   final badgeBg = subject.isArchived
                       ? dudeColors.border.withValues(alpha: 0.4)
                       : (theme.brightness == Brightness.light
@@ -249,7 +250,7 @@ class _SubjectFormDialogState extends ConsumerState<_SubjectFormDialog> {
     _nameController = TextEditingController(text: widget.existing?.name ?? '');
     _codeController = TextEditingController(text: widget.existing?.code ?? '');
     _thresholdController = TextEditingController(
-      text: (widget.existing?.attendanceThreshold ?? 75.0).toStringAsFixed(0),
+      text: widget.existing?.attendanceThreshold?.toStringAsFixed(0) ?? '',
     );
   }
 
@@ -262,10 +263,16 @@ class _SubjectFormDialogState extends ConsumerState<_SubjectFormDialog> {
   }
 
   Future<void> _save() async {
-    final parsedThreshold = double.tryParse(_thresholdController.text.trim());
-    if (parsedThreshold == null) {
-      setState(() => _error = 'Enter a valid number between 0 and 100.');
-      return;
+    final rawThreshold = _thresholdController.text.trim();
+    final double? parsedThreshold;
+    if (rawThreshold.isEmpty) {
+      parsedThreshold = null;
+    } else {
+      parsedThreshold = double.tryParse(rawThreshold);
+      if (parsedThreshold == null) {
+        setState(() => _error = 'Enter a valid number between 0 and 100.');
+        return;
+      }
     }
 
     setState(() {
@@ -325,7 +332,8 @@ class _SubjectFormDialogState extends ConsumerState<_SubjectFormDialog> {
             DudeTextField(
               controller: _thresholdController,
               label: 'Attendance Threshold (%)',
-              hint: '75',
+              hint: 'Global default',
+              helperText: 'Leave blank to follow Settings default (even 75% can be explicit).',
               keyboardType: TextInputType.number,
             ),
             if (_error != null) ...[

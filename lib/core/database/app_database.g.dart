@@ -46,10 +46,9 @@ class $SubjectsTable extends Subjects with TableInfo<$SubjectsTable, Subject> {
       GeneratedColumn<double>(
         'attendance_threshold',
         aliasedName,
-        false,
+        true,
         type: DriftSqlType.double,
         requiredDuringInsert: false,
-        defaultValue: const Constant(75.0),
       );
   static const VerificationMeta _isArchivedMeta = const VerificationMeta(
     'isArchived',
@@ -142,7 +141,7 @@ class $SubjectsTable extends Subjects with TableInfo<$SubjectsTable, Subject> {
       attendanceThreshold: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}attendance_threshold'],
-      )!,
+      ),
       isArchived: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_archived'],
@@ -160,13 +159,13 @@ class Subject extends DataClass implements Insertable<Subject> {
   final int id;
   final String name;
   final String? code;
-  final double attendanceThreshold;
+  final double? attendanceThreshold;
   final bool isArchived;
   const Subject({
     required this.id,
     required this.name,
     this.code,
-    required this.attendanceThreshold,
+    this.attendanceThreshold,
     required this.isArchived,
   });
   @override
@@ -177,7 +176,9 @@ class Subject extends DataClass implements Insertable<Subject> {
     if (!nullToAbsent || code != null) {
       map['code'] = Variable<String>(code);
     }
-    map['attendance_threshold'] = Variable<double>(attendanceThreshold);
+    if (!nullToAbsent || attendanceThreshold != null) {
+      map['attendance_threshold'] = Variable<double>(attendanceThreshold);
+    }
     map['is_archived'] = Variable<bool>(isArchived);
     return map;
   }
@@ -187,7 +188,9 @@ class Subject extends DataClass implements Insertable<Subject> {
       id: Value(id),
       name: Value(name),
       code: code == null && nullToAbsent ? const Value.absent() : Value(code),
-      attendanceThreshold: Value(attendanceThreshold),
+      attendanceThreshold: attendanceThreshold == null && nullToAbsent
+          ? const Value.absent()
+          : Value(attendanceThreshold),
       isArchived: Value(isArchived),
     );
   }
@@ -201,7 +204,7 @@ class Subject extends DataClass implements Insertable<Subject> {
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       code: serializer.fromJson<String?>(json['code']),
-      attendanceThreshold: serializer.fromJson<double>(
+      attendanceThreshold: serializer.fromJson<double?>(
         json['attendanceThreshold'],
       ),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
@@ -214,7 +217,7 @@ class Subject extends DataClass implements Insertable<Subject> {
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String>(name),
       'code': serializer.toJson<String?>(code),
-      'attendanceThreshold': serializer.toJson<double>(attendanceThreshold),
+      'attendanceThreshold': serializer.toJson<double?>(attendanceThreshold),
       'isArchived': serializer.toJson<bool>(isArchived),
     };
   }
@@ -223,13 +226,15 @@ class Subject extends DataClass implements Insertable<Subject> {
     int? id,
     String? name,
     Value<String?> code = const Value.absent(),
-    double? attendanceThreshold,
+    Value<double?> attendanceThreshold = const Value.absent(),
     bool? isArchived,
   }) => Subject(
     id: id ?? this.id,
     name: name ?? this.name,
     code: code.present ? code.value : this.code,
-    attendanceThreshold: attendanceThreshold ?? this.attendanceThreshold,
+    attendanceThreshold: attendanceThreshold.present
+        ? attendanceThreshold.value
+        : this.attendanceThreshold,
     isArchived: isArchived ?? this.isArchived,
   );
   Subject copyWithCompanion(SubjectsCompanion data) {
@@ -276,7 +281,7 @@ class SubjectsCompanion extends UpdateCompanion<Subject> {
   final Value<int> id;
   final Value<String> name;
   final Value<String?> code;
-  final Value<double> attendanceThreshold;
+  final Value<double?> attendanceThreshold;
   final Value<bool> isArchived;
   const SubjectsCompanion({
     this.id = const Value.absent(),
@@ -313,7 +318,7 @@ class SubjectsCompanion extends UpdateCompanion<Subject> {
     Value<int>? id,
     Value<String>? name,
     Value<String?>? code,
-    Value<double>? attendanceThreshold,
+    Value<double?>? attendanceThreshold,
     Value<bool>? isArchived,
   }) {
     return SubjectsCompanion(
@@ -4318,14 +4323,14 @@ typedef $$SubjectsTableCreateCompanionBuilder = SubjectsCompanion Function({
   Value<int> id,
   required String name,
   Value<String?> code,
-  Value<double> attendanceThreshold,
+  Value<double?> attendanceThreshold,
   Value<bool> isArchived,
 });
 typedef $$SubjectsTableUpdateCompanionBuilder = SubjectsCompanion Function({
   Value<int> id,
   Value<String> name,
   Value<String?> code,
-  Value<double> attendanceThreshold,
+  Value<double?> attendanceThreshold,
   Value<bool> isArchived,
 });
 
@@ -4755,7 +4760,7 @@ class $$SubjectsTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String?> code = const Value.absent(),
-                Value<double> attendanceThreshold = const Value.absent(),
+                Value<double?> attendanceThreshold = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
               }) => SubjectsCompanion(
                 id: id,
@@ -4769,7 +4774,7 @@ class $$SubjectsTableTableManager
                 Value<int> id = const Value.absent(),
                 required String name,
                 Value<String?> code = const Value.absent(),
-                Value<double> attendanceThreshold = const Value.absent(),
+                Value<double?> attendanceThreshold = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
               }) => SubjectsCompanion.insert(
                 id: id,

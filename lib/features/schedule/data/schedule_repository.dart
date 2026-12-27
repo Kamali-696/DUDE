@@ -89,13 +89,14 @@ class ScheduleRepository {
   Future<int> createSubject({
     required String name,
     String? code,
-    double attendanceThreshold = 75.0,
+    double? attendanceThreshold,
   }) async {
     final cleanName = name.trim();
     if (cleanName.isEmpty) {
       throw const ScheduleValidationException('Subject name cannot be empty.');
     }
-    if (attendanceThreshold < 0 || attendanceThreshold > 100) {
+    if (attendanceThreshold != null &&
+        (attendanceThreshold < 0 || attendanceThreshold > 100)) {
       throw const ScheduleValidationException(
         'Attendance threshold must be between 0% and 100%.',
       );
@@ -117,13 +118,14 @@ class ScheduleRepository {
     required Subject existing,
     required String name,
     String? code,
-    required double attendanceThreshold,
+    double? attendanceThreshold,
   }) async {
     final cleanName = name.trim();
     if (cleanName.isEmpty) {
       throw const ScheduleValidationException('Subject name cannot be empty.');
     }
-    if (attendanceThreshold < 0 || attendanceThreshold > 100) {
+    if (attendanceThreshold != null &&
+        (attendanceThreshold < 0 || attendanceThreshold > 100)) {
       throw const ScheduleValidationException(
         'Attendance threshold must be between 0% and 100%.',
       );
@@ -136,7 +138,7 @@ class ScheduleRepository {
         code: Value(
           (cleanCode == null || cleanCode.isEmpty) ? null : cleanCode,
         ),
-        attendanceThreshold: attendanceThreshold,
+        attendanceThreshold: Value(attendanceThreshold),
       ),
     );
   }

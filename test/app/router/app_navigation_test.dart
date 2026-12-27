@@ -4,14 +4,22 @@ import 'package:dude/app/router/app_router.dart';
 import 'package:dude/app/router/app_routes.dart';
 import 'package:dude/core/database/app_database.dart';
 import 'package:dude/core/database/database_provider.dart';
+import 'package:dude/features/notifications/providers/notification_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/noop_notification_client.dart';
+
 Widget _buildTestApp({required AppDatabase db, GoRouter? router, Key? key}) {
   return ProviderScope(
-    overrides: [appDatabaseProvider.overrideWithValue(db)],
+    overrides: [
+      appDatabaseProvider.overrideWithValue(db),
+      localNotificationClientProvider.overrideWithValue(
+        NoopNotificationClient(),
+      ),
+    ],
     child: DudeApp(key: key, router: router),
   );
 }
@@ -159,7 +167,7 @@ void main() {
         ('Tasks', 'No pending tasks'),
         ('Idea Vault', 'No ideas yet'),
         ('MoodSpace', 'How are you feeling?'),
-        ('Settings', 'Make Dude feel like yours'),
+        ('Settings', 'Minimum Attendance Threshold'),
       ];
 
       for (final (title, heading) in entries) {

@@ -16,9 +16,9 @@ void main() {
   });
 
   test(
-    'initializes with schema v2, foreign keys ON, and no fake data',
+    'initializes with schema v3, foreign keys ON, and no fake data',
     () async {
-      expect(db.schemaVersion, 2);
+      expect(db.schemaVersion, 3);
 
       final fkResult = await db.customSelect('PRAGMA foreign_keys').getSingle();
       expect(fkResult.data.values.first, 1);
@@ -48,11 +48,11 @@ void main() {
       expect(subject, isNotNull);
       expect(subject!.name, 'Algorithms');
       expect(subject.code, 'CS301');
-      expect(subject.attendanceThreshold, 75.0);
+      expect(subject.attendanceThreshold, isNull);
       expect(subject.isArchived, isFalse);
 
       await db.subjectsDao.updateSubject(
-        subject.copyWith(attendanceThreshold: 80.0),
+        subject.copyWith(attendanceThreshold: const Value(80.0)),
       );
       expect(
         (await db.subjectsDao.getSubjectById(id))!.attendanceThreshold,

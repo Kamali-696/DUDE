@@ -4,6 +4,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
 import '../../schedule/data/schedule_repository.dart';
 import '../../schedule/providers/schedule_providers.dart';
+import '../../settings/providers/settings_providers.dart';
 import '../data/attendance_repository.dart';
 
 /// Repository provider backed by the shared [appDatabaseProvider].
@@ -100,6 +101,7 @@ final overallAttendanceStatsProvider =
     Provider<AsyncValue<OverallAttendanceStats>>((ref) {
       final subjectsAsync = ref.watch(allSubjectsProvider);
       final recordsAsync = ref.watch(allAttendanceRecordsProvider);
+      final defaultThreshold = ref.watch(minAttendanceThresholdProvider);
 
       if (subjectsAsync.hasError) {
         return AsyncValue.error(
@@ -118,6 +120,7 @@ final overallAttendanceStatsProvider =
         AttendanceRepository.computeStats(
           subjects: subjectsAsync.requireValue,
           records: recordsAsync.requireValue,
+          defaultThreshold: defaultThreshold,
         ),
       );
     });

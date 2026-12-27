@@ -31,7 +31,7 @@ void main() {
       expect(created.id, id);
       expect(created.name, 'Data Structures');
       expect(created.code, 'CS201');
-      expect(created.attendanceThreshold, 75.0);
+      expect(created.attendanceThreshold, isNull);
 
       await repo.updateSubject(
         existing: created,

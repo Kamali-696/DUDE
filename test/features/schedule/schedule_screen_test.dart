@@ -104,7 +104,7 @@ void main() {
 
     expect(find.text('Databases'), findsOneWidget);
     expect(find.text('CS401'), findsOneWidget);
-    expect(find.text('Target 75%'), findsOneWidget);
+    expect(find.text('Uses global target'), findsOneWidget);
 
     // Archive subject
     await tester.tap(find.byTooltip('Archive subject'));

@@ -17,13 +17,20 @@ class AttendanceValidationException implements Exception {
 
 /// Attendance statistics for a single [Subject].
 class SubjectAttendanceStats {
-  const SubjectAttendanceStats({
+  SubjectAttendanceStats({
     required this.subject,
     required this.summary,
-  });
+    double? effectiveThreshold,
+  }) : effectiveThreshold =
+           effectiveThreshold ?? subject.attendanceThreshold ?? 75.0;
 
   final Subject subject;
   final AttendanceSummary summary;
+
+  /// Effective minimum threshold applied (`subject.attendanceThreshold` when
+  /// explicitly set, including an explicit `75%`, else the global Settings
+  /// threshold).
+  final double effectiveThreshold;
 
   double? get percentage => summary.percentage;
 
@@ -31,7 +38,7 @@ class SubjectAttendanceStats {
   bool? get meetsThreshold {
     final pct = percentage;
     if (pct == null) return null;
-    return pct >= subject.attendanceThreshold;
+    return pct >= effectiveThreshold;
   }
 }
 
@@ -40,10 +47,19 @@ class OverallAttendanceStats {
   const OverallAttendanceStats({
     required this.overall,
     required this.bySubject,
+    this.defaultThreshold = 75.0,
   });
 
   final AttendanceSummary overall;
   final List<SubjectAttendanceStats> bySubject;
+  final double defaultThreshold;
+
+  /// Returns `null` when zero classes have been conducted yet.
+  bool? get meetsThreshold {
+    final pct = overall.percentage;
+    if (pct == null) return null;
+    return pct >= defaultThreshold;
+  }
 }
 
 /// Coordinates attendance marking, updates, and percentage calculations using
@@ -150,6 +166,7 @@ class AttendanceRepository {
   static OverallAttendanceStats computeStats({
     required List<Subject> subjects,
     required List<AttendanceRecord> records,
+    double defaultThreshold = 75.0,
   }) {
     var totalPresent = 0;
     var totalAbsent = 0;
@@ -185,9 +202,12 @@ class AttendanceRepository {
       final hasHistory = counts != null;
       if (subject.isArchived && !hasHistory) continue;
 
+      final effectiveThreshold =
+          subject.attendanceThreshold ?? defaultThreshold;
       subjectStats.add(
         SubjectAttendanceStats(
           subject: subject,
+          effectiveThreshold: effectiveThreshold,
           summary: AttendanceSummary(
             present: counts?[0] ?? 0,
             absent: counts?[1] ?? 0,
@@ -206,6 +226,7 @@ class AttendanceRepository {
         pending: totalPending,
       ),
       bySubject: subjectStats,
+      defaultThreshold: defaultThreshold,
     );
   }
 }

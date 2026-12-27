@@ -176,9 +176,9 @@ class TodayScreen extends ConsumerWidget {
                             Text(
                               pctText,
                               style: theme.textTheme.titleLarge?.copyWith(
-                                color: pct == null || pct >= 75.0
-                                    ? theme.colorScheme.primary
-                                    : theme.colorScheme.error,
+                                color: stats.meetsThreshold == false
+                                    ? theme.colorScheme.error
+                                    : theme.colorScheme.primary,
                               ),
                             ),
                           ],
@@ -193,9 +193,9 @@ class TodayScreen extends ConsumerWidget {
                             minHeight: 8,
                             backgroundColor: dudeColors.border,
                             valueColor: AlwaysStoppedAnimation<Color>(
-                              pct == null || pct >= 75.0
-                                  ? dudeColors.mint
-                                  : dudeColors.peach,
+                              stats.meetsThreshold == false
+                                  ? dudeColors.peach
+                                  : dudeColors.mint,
                             ),
                           ),
                         ),

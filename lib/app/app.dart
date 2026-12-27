@@ -1,20 +1,22 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
+import '../features/notifications/providers/notification_providers.dart';
 import 'router/app_router.dart';
 
-class DudeApp extends StatefulWidget {
+class DudeApp extends ConsumerStatefulWidget {
   const DudeApp({super.key, this.router});
 
   /// Optional router override for tests or custom initial routes.
   final GoRouter? router;
 
   @override
-  State<DudeApp> createState() => _DudeAppState();
+  ConsumerState<DudeApp> createState() => _DudeAppState();
 }
 
-class _DudeAppState extends State<DudeApp> {
+class _DudeAppState extends ConsumerState<DudeApp> {
   late final GoRouter _router = widget.router ?? AppRouter.createRouter();
 
   @override
@@ -27,6 +29,9 @@ class _DudeAppState extends State<DudeApp> {
 
   @override
   Widget build(BuildContext context) {
+    // Keep local notifications synchronized with current app data.
+    ref.watch(notificationSyncProvider);
+
     return MaterialApp.router(
       title: 'Dude – Your Smart Personal Assistant',
       debugShowCheckedModeBanner: false,
