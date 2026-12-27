@@ -68,7 +68,7 @@ void main() {
       );
       await _settle(tester);
       expect(navBar().selectedIndex, 2);
-      expect(find.text('Track attendance effortlessly'), findsOneWidget);
+      expect(find.text('Overall Attendance'), findsOneWidget);
 
       await tester.tap(
         find.descendant(
@@ -225,8 +225,13 @@ void main() {
 
       // Attendance
       await tapViewAllForSection('Attendance Overview');
-      expect(find.text('Track attendance effortlessly'), findsOneWidget);
-      await tester.tap(find.text('Back to Today'));
+      expect(find.text('Overall Attendance'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Today'),
+        ),
+      );
       await _settle(tester);
 
       // Tasks (pushed above shell)

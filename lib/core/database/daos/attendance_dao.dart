@@ -59,6 +59,19 @@ class AttendanceDao extends DatabaseAccessor<AppDatabase>
         .get();
   }
 
+  Stream<List<AttendanceRecord>> watchRecordsForDate(String isoDate) {
+    return (select(attendanceRecords)
+          ..where((t) => t.date.equals(isoDate))
+          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+        .watch();
+  }
+
+  Stream<List<AttendanceRecord>> watchAllRecords() {
+    return (select(attendanceRecords)
+          ..orderBy([(t) => OrderingTerm.desc(t.date)]))
+        .watch();
+  }
+
   Future<int> updateStatus(
     int recordId,
     String status, {
