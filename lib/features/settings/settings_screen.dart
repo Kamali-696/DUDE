@@ -10,11 +10,13 @@ import '../../core/widgets/dude_section_header.dart';
 import '../../core/widgets/dude_text_field.dart';
 import '../notifications/providers/notification_providers.dart';
 import '../schedule/data/schedule_repository.dart';
+import 'data/backup_repository.dart';
 import 'data/settings_repository.dart';
+import 'providers/backup_providers.dart';
 import 'providers/settings_providers.dart';
 
-/// Settings screen (Phase 11 foundation) for attendance threshold and
-/// notification / morning briefing preferences. Scheduling is added later.
+/// Settings screen for attendance threshold, notifications, personal
+/// reminders, and local backup & restore.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key, required this.onBack});
 
@@ -249,6 +251,11 @@ class SettingsScreen extends ConsumerWidget {
                   _PersonalRemindersSection(
                     notificationsEnabled: settings.notificationsEnabled,
                   ),
+                  const SizedBox(height: AppSpacing.lg),
+
+                  const DudeSectionHeader(title: 'Backup & Restore'),
+                  const SizedBox(height: AppSpacing.xs),
+                  const _BackupRestoreSection(),
                   const SizedBox(height: AppSpacing.xl),
                 ],
               );
@@ -472,6 +479,199 @@ class _AddPersonalReminderDialogState
           child: const Text('Cancel'),
         ),
         FilledButton(onPressed: _save, child: const Text('Add')),
+      ],
+    );
+  }
+}
+
+class _BackupRestoreSection extends ConsumerStatefulWidget {
+  const _BackupRestoreSection();
+
+  @override
+  ConsumerState<_BackupRestoreSection> createState() =>
+      _BackupRestoreSectionState();
+}
+
+class _BackupRestoreSectionState extends ConsumerState<_BackupRestoreSection> {
+  bool _isBusy = false;
+
+  void _showMessage(String message, {bool isError = false}) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
+      ),
+    );
+  }
+
+  Future<void> _exportBackup() async {
+    if (_isBusy) return;
+    setState(() => _isBusy = true);
+    try {
+      final json = await ref.read(backupRepositoryProvider).exportJson();
+      final fileName = BackupRepository.defaultFileName();
+      final saved = await ref
+          .read(backupFileServiceProvider)
+          .saveBackup(fileName: fileName, jsonContent: json);
+      if (saved) {
+        _showMessage('Backup exported as $fileName.');
+      }
+    } catch (error) {
+      _showMessage('Export failed: $error', isError: true);
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _restoreBackup() async {
+    if (_isBusy) return;
+    setState(() => _isBusy = true);
+    try {
+      final rawJson = await ref.read(backupFileServiceProvider).pickBackup();
+      if (rawJson == null) return;
+
+      final repo = ref.read(backupRepositoryProvider);
+      final parsed = repo.parseAndValidate(rawJson);
+
+      if (!mounted) return;
+      setState(() => _isBusy = false);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => _RestoreConfirmDialog(summary: parsed.summary),
+      );
+      if (confirmed != true) return;
+
+      if (!mounted) return;
+      setState(() => _isBusy = true);
+      await repo.restore(parsed);
+      ref.invalidate(appSettingsProvider);
+      ref.invalidate(personalRemindersProvider);
+      _showMessage(
+        'Backup restored (${parsed.summary.totalRecords} records).',
+      );
+    } on BackupFormatException catch (error) {
+      _showMessage(
+        'Invalid backup: ${error.message} Existing data was preserved.',
+        isError: true,
+      );
+    } on FormatException {
+      _showMessage(
+        'Could not read the selected file. Existing data was preserved.',
+        isError: true,
+      );
+    } catch (error) {
+      _showMessage(
+        'Restore failed: $error Existing data was preserved.',
+        isError: true,
+      );
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dudeColors = DudeColors.of(context);
+
+    return DudeCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
+      child: Column(
+        children: [
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            enabled: !_isBusy,
+            leading: const Icon(Icons.upload_file_rounded),
+            title: const Text('Export Backup'),
+            subtitle: const Text('Save a local JSON copy of all Dude data'),
+            trailing: _isBusy
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    Icons.chevron_right_rounded,
+                    color: dudeColors.secondaryText,
+                  ),
+            onTap: _isBusy ? null : _exportBackup,
+          ),
+          const Divider(height: 1),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            enabled: !_isBusy,
+            leading: Icon(
+              Icons.download_rounded,
+              color: _isBusy ? null : theme.colorScheme.primary,
+            ),
+            title: const Text('Restore Backup'),
+            subtitle: const Text(
+              'Validate and restore from a previously exported JSON file',
+            ),
+            trailing: Icon(
+              Icons.chevron_right_rounded,
+              color: dudeColors.secondaryText,
+            ),
+            onTap: _isBusy ? null : _restoreBackup,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RestoreConfirmDialog extends StatelessWidget {
+  const _RestoreConfirmDialog({required this.summary});
+
+  final BackupValidationSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: const Text('Restore Backup?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'This will replace all current local data with this backup:',
+            style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            '• ${summary.subjects} subjects, '
+            '${summary.timetableEntries} classes\n'
+            '• ${summary.attendanceRecords} attendance records\n'
+            '• ${summary.notes} notes, ${summary.tasks} tasks\n'
+            '• ${summary.ideas} ideas, ${summary.moodEntries} mood entries\n'
+            '• ${summary.settings} settings',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'If anything goes wrong, your existing data will be kept intact.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Restore'),
+        ),
       ],
     );
   }
