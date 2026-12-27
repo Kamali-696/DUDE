@@ -156,7 +156,7 @@ void main() {
       await _settle(tester);
 
       final entries = [
-        ('Tasks', 'Stay gently on top of deadlines'),
+        ('Tasks', 'No pending tasks'),
         ('Idea Vault', 'Save every spark before it fades'),
         ('MoodSpace', 'Check in with how you feel'),
         ('Settings', 'Make Dude feel like yours'),
@@ -236,8 +236,8 @@ void main() {
 
       // Tasks (pushed above shell)
       await tapViewAllForSection('Upcoming Tasks');
-      expect(find.text('Stay gently on top of deadlines'), findsOneWidget);
-      await tester.tap(find.text('Go Back'));
+      expect(find.text('No pending tasks'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
       await _settle(tester);
       expect(find.text('Upcoming Tasks'), findsOneWidget);
 
@@ -258,9 +258,9 @@ void main() {
       await tester.pumpWidget(_buildTestApp(db: db, router: router));
       await _settle(tester);
 
-      expect(find.text('Stay gently on top of deadlines'), findsOneWidget);
+      expect(find.text('No pending tasks'), findsOneWidget);
 
-      await tester.tap(find.text('Go Back'));
+      await tester.tap(find.byTooltip('Back'));
       await _settle(tester);
 
       expect(find.text("Today's Schedule"), findsOneWidget);

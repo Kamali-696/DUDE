@@ -16,9 +16,9 @@ void main() {
   });
 
   test(
-    'initializes with schema v1, foreign keys ON, and no fake data',
+    'initializes with schema v2, foreign keys ON, and no fake data',
     () async {
-      expect(db.schemaVersion, 1);
+      expect(db.schemaVersion, 2);
 
       final fkResult = await db.customSelect('PRAGMA foreign_keys').getSingle();
       expect(fkResult.data.values.first, 1);

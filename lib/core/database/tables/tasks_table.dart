@@ -10,6 +10,8 @@ class Tasks extends Table {
 
   DateTimeColumn get deadline => dateTime().nullable()();
 
+  TextColumn get priority => text().withDefault(const Constant('medium'))();
+
   BoolColumn get isCompleted => boolean().withDefault(const Constant(false))();
 
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
@@ -17,7 +19,8 @@ class Tasks extends Table {
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
 
   @override
-  List<String> get customConstraints => [
+  List<String> get customConstraints => const [
     'CHECK (length(trim(title)) > 0)',
+    "CHECK (priority IN ('low', 'medium', 'high'))",
   ];
 }

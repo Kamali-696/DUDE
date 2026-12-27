@@ -31,6 +31,19 @@ class TasksDao extends DatabaseAccessor<AppDatabase> with _$TasksDaoMixin {
     return query.get();
   }
 
+  Stream<List<Task>> watchAllTasks({bool includeArchived = false}) {
+    final query = select(tasks)
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.isCompleted),
+        (t) => OrderingTerm.asc(t.deadline, nulls: NullsOrder.last),
+        (t) => OrderingTerm.desc(t.createdAt),
+      ]);
+    if (!includeArchived) {
+      query.where((t) => t.isArchived.equals(false));
+    }
+    return query.watch();
+  }
+
   Future<bool> updateTask(Task task) {
     return update(tasks).replace(task);
   }

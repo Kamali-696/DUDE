@@ -4,7 +4,7 @@ import 'package:drift/drift.dart';
 ///
 /// Bump this integer whenever tables or columns change, then add the
 /// corresponding upgrade step inside [buildAppMigrationStrategy].
-const int kAppDatabaseSchemaVersion = 1;
+const int kAppDatabaseSchemaVersion = 2;
 
 /// Builds Drift's [MigrationStrategy] with foreign-key enforcement enabled.
 ///
@@ -17,8 +17,13 @@ MigrationStrategy buildAppMigrationStrategy(GeneratedDatabase db) {
       await migrator.createAll();
     },
     onUpgrade: (Migrator migrator, int from, int to) async {
-      // Schema v1 is the initial release. Future versions will add targeted
-      // incremental steps here (e.g., `if (from < 2) { ... }`).
+      if (from < 2) {
+        // Safe additive upgrade: existing tasks default to 'medium' priority.
+        await db.customStatement(
+          "ALTER TABLE tasks ADD COLUMN priority TEXT NOT NULL DEFAULT 'medium' "
+          "CHECK (priority IN ('low', 'medium', 'high'))",
+        );
+      }
     },
     beforeOpen: (OpeningDetails details) async {
       await db.customStatement('PRAGMA foreign_keys = ON');

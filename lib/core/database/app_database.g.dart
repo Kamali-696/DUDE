@@ -2837,6 +2837,18 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _priorityMeta = const VerificationMeta(
+    'priority',
+  );
+  @override
+  late final GeneratedColumn<String> priority = GeneratedColumn<String>(
+    'priority',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('medium'),
+  );
   static const VerificationMeta _isCompletedMeta = const VerificationMeta(
     'isCompleted',
   );
@@ -2885,6 +2897,7 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     title,
     description,
     deadline,
+    priority,
     isCompleted,
     createdAt,
     isArchived,
@@ -2925,6 +2938,12 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
       context.handle(
         _deadlineMeta,
         deadline.isAcceptableOrUnknown(data['deadline']!, _deadlineMeta),
+      );
+    }
+    if (data.containsKey('priority')) {
+      context.handle(
+        _priorityMeta,
+        priority.isAcceptableOrUnknown(data['priority']!, _priorityMeta),
       );
     }
     if (data.containsKey('is_completed')) {
@@ -2973,6 +2992,10 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}deadline'],
       ),
+      priority: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}priority'],
+      )!,
       isCompleted: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}is_completed'],
@@ -2999,6 +3022,7 @@ class Task extends DataClass implements Insertable<Task> {
   final String title;
   final String description;
   final DateTime? deadline;
+  final String priority;
   final bool isCompleted;
   final DateTime createdAt;
   final bool isArchived;
@@ -3007,6 +3031,7 @@ class Task extends DataClass implements Insertable<Task> {
     required this.title,
     required this.description,
     this.deadline,
+    required this.priority,
     required this.isCompleted,
     required this.createdAt,
     required this.isArchived,
@@ -3020,6 +3045,7 @@ class Task extends DataClass implements Insertable<Task> {
     if (!nullToAbsent || deadline != null) {
       map['deadline'] = Variable<DateTime>(deadline);
     }
+    map['priority'] = Variable<String>(priority);
     map['is_completed'] = Variable<bool>(isCompleted);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['is_archived'] = Variable<bool>(isArchived);
@@ -3034,6 +3060,7 @@ class Task extends DataClass implements Insertable<Task> {
       deadline: deadline == null && nullToAbsent
           ? const Value.absent()
           : Value(deadline),
+      priority: Value(priority),
       isCompleted: Value(isCompleted),
       createdAt: Value(createdAt),
       isArchived: Value(isArchived),
@@ -3050,6 +3077,7 @@ class Task extends DataClass implements Insertable<Task> {
       title: serializer.fromJson<String>(json['title']),
       description: serializer.fromJson<String>(json['description']),
       deadline: serializer.fromJson<DateTime?>(json['deadline']),
+      priority: serializer.fromJson<String>(json['priority']),
       isCompleted: serializer.fromJson<bool>(json['isCompleted']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       isArchived: serializer.fromJson<bool>(json['isArchived']),
@@ -3063,6 +3091,7 @@ class Task extends DataClass implements Insertable<Task> {
       'title': serializer.toJson<String>(title),
       'description': serializer.toJson<String>(description),
       'deadline': serializer.toJson<DateTime?>(deadline),
+      'priority': serializer.toJson<String>(priority),
       'isCompleted': serializer.toJson<bool>(isCompleted),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'isArchived': serializer.toJson<bool>(isArchived),
@@ -3074,6 +3103,7 @@ class Task extends DataClass implements Insertable<Task> {
     String? title,
     String? description,
     Value<DateTime?> deadline = const Value.absent(),
+    String? priority,
     bool? isCompleted,
     DateTime? createdAt,
     bool? isArchived,
@@ -3082,6 +3112,7 @@ class Task extends DataClass implements Insertable<Task> {
     title: title ?? this.title,
     description: description ?? this.description,
     deadline: deadline.present ? deadline.value : this.deadline,
+    priority: priority ?? this.priority,
     isCompleted: isCompleted ?? this.isCompleted,
     createdAt: createdAt ?? this.createdAt,
     isArchived: isArchived ?? this.isArchived,
@@ -3094,6 +3125,7 @@ class Task extends DataClass implements Insertable<Task> {
           ? data.description.value
           : this.description,
       deadline: data.deadline.present ? data.deadline.value : this.deadline,
+      priority: data.priority.present ? data.priority.value : this.priority,
       isCompleted: data.isCompleted.present
           ? data.isCompleted.value
           : this.isCompleted,
@@ -3111,6 +3143,7 @@ class Task extends DataClass implements Insertable<Task> {
           ..write('title: $title, ')
           ..write('description: $description, ')
           ..write('deadline: $deadline, ')
+          ..write('priority: $priority, ')
           ..write('isCompleted: $isCompleted, ')
           ..write('createdAt: $createdAt, ')
           ..write('isArchived: $isArchived')
@@ -3124,6 +3157,7 @@ class Task extends DataClass implements Insertable<Task> {
     title,
     description,
     deadline,
+    priority,
     isCompleted,
     createdAt,
     isArchived,
@@ -3136,6 +3170,7 @@ class Task extends DataClass implements Insertable<Task> {
           other.title == this.title &&
           other.description == this.description &&
           other.deadline == this.deadline &&
+          other.priority == this.priority &&
           other.isCompleted == this.isCompleted &&
           other.createdAt == this.createdAt &&
           other.isArchived == this.isArchived);
@@ -3146,6 +3181,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
   final Value<String> title;
   final Value<String> description;
   final Value<DateTime?> deadline;
+  final Value<String> priority;
   final Value<bool> isCompleted;
   final Value<DateTime> createdAt;
   final Value<bool> isArchived;
@@ -3154,6 +3190,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.title = const Value.absent(),
     this.description = const Value.absent(),
     this.deadline = const Value.absent(),
+    this.priority = const Value.absent(),
     this.isCompleted = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.isArchived = const Value.absent(),
@@ -3163,6 +3200,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     required String title,
     this.description = const Value.absent(),
     this.deadline = const Value.absent(),
+    this.priority = const Value.absent(),
     this.isCompleted = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.isArchived = const Value.absent(),
@@ -3172,6 +3210,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Expression<String>? title,
     Expression<String>? description,
     Expression<DateTime>? deadline,
+    Expression<String>? priority,
     Expression<bool>? isCompleted,
     Expression<DateTime>? createdAt,
     Expression<bool>? isArchived,
@@ -3181,6 +3220,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       if (title != null) 'title': title,
       if (description != null) 'description': description,
       if (deadline != null) 'deadline': deadline,
+      if (priority != null) 'priority': priority,
       if (isCompleted != null) 'is_completed': isCompleted,
       if (createdAt != null) 'created_at': createdAt,
       if (isArchived != null) 'is_archived': isArchived,
@@ -3192,6 +3232,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Value<String>? title,
     Value<String>? description,
     Value<DateTime?>? deadline,
+    Value<String>? priority,
     Value<bool>? isCompleted,
     Value<DateTime>? createdAt,
     Value<bool>? isArchived,
@@ -3201,6 +3242,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       title: title ?? this.title,
       description: description ?? this.description,
       deadline: deadline ?? this.deadline,
+      priority: priority ?? this.priority,
       isCompleted: isCompleted ?? this.isCompleted,
       createdAt: createdAt ?? this.createdAt,
       isArchived: isArchived ?? this.isArchived,
@@ -3222,6 +3264,9 @@ class TasksCompanion extends UpdateCompanion<Task> {
     if (deadline.present) {
       map['deadline'] = Variable<DateTime>(deadline.value);
     }
+    if (priority.present) {
+      map['priority'] = Variable<String>(priority.value);
+    }
     if (isCompleted.present) {
       map['is_completed'] = Variable<bool>(isCompleted.value);
     }
@@ -3241,6 +3286,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
           ..write('title: $title, ')
           ..write('description: $description, ')
           ..write('deadline: $deadline, ')
+          ..write('priority: $priority, ')
           ..write('isCompleted: $isCompleted, ')
           ..write('createdAt: $createdAt, ')
           ..write('isArchived: $isArchived')
@@ -7377,6 +7423,7 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   required String title,
   Value<String> description,
   Value<DateTime?> deadline,
+  Value<String> priority,
   Value<bool> isCompleted,
   Value<DateTime> createdAt,
   Value<bool> isArchived,
@@ -7386,6 +7433,7 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<String> title,
   Value<String> description,
   Value<DateTime?> deadline,
+  Value<String> priority,
   Value<bool> isCompleted,
   Value<DateTime> createdAt,
   Value<bool> isArchived,
@@ -7416,6 +7464,11 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
 
   ColumnFilters<DateTime> get deadline => $composableBuilder(
     column: $table.deadline,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get priority => $composableBuilder(
+    column: $table.priority,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7464,6 +7517,11 @@ class $$TasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get priority => $composableBuilder(
+    column: $table.priority,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get isCompleted => $composableBuilder(
     column: $table.isCompleted,
     builder: (column) => ColumnOrderings(column),
@@ -7502,6 +7560,9 @@ class $$TasksTableAnnotationComposer
 
   GeneratedColumn<DateTime> get deadline =>
       $composableBuilder(column: $table.deadline, builder: (column) => column);
+
+  GeneratedColumn<String> get priority =>
+      $composableBuilder(column: $table.priority, builder: (column) => column);
 
   GeneratedColumn<bool> get isCompleted => $composableBuilder(
     column: $table.isCompleted,
@@ -7549,6 +7610,7 @@ class $$TasksTableTableManager
                 Value<String> title = const Value.absent(),
                 Value<String> description = const Value.absent(),
                 Value<DateTime?> deadline = const Value.absent(),
+                Value<String> priority = const Value.absent(),
                 Value<bool> isCompleted = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
@@ -7557,6 +7619,7 @@ class $$TasksTableTableManager
                 title: title,
                 description: description,
                 deadline: deadline,
+                priority: priority,
                 isCompleted: isCompleted,
                 createdAt: createdAt,
                 isArchived: isArchived,
@@ -7567,6 +7630,7 @@ class $$TasksTableTableManager
                 required String title,
                 Value<String> description = const Value.absent(),
                 Value<DateTime?> deadline = const Value.absent(),
+                Value<String> priority = const Value.absent(),
                 Value<bool> isCompleted = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<bool> isArchived = const Value.absent(),
@@ -7575,6 +7639,7 @@ class $$TasksTableTableManager
                 title: title,
                 description: description,
                 deadline: deadline,
+                priority: priority,
                 isCompleted: isCompleted,
                 createdAt: createdAt,
                 isArchived: isArchived,

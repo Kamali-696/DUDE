@@ -37,3 +37,11 @@ abstract final class IdeaPriority {
 
   static const Set<String> all = {low, medium, high};
 }
+
+abstract final class TaskPriority {
+  static const String low = 'low';
+  static const String medium = 'medium';
+  static const String high = 'high';
+
+  static const Set<String> all = {low, medium, high};
+}
