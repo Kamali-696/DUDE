@@ -15,6 +15,20 @@ import '../schedule/providers/schedule_providers.dart';
 import 'data/notes_repository.dart';
 import 'providers/notes_providers.dart';
 
+/// Opens the shared Notes create/edit dialog so other screens (like Today)
+/// can create notes without duplicating editor logic.
+Future<void> showNoteEditorDialog(
+  BuildContext context, {
+  NoteWithImages? existing,
+  required List<Subject> subjects,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (context) =>
+        _NoteEditorDialog(existing: existing, subjects: subjects),
+  );
+}
+
 /// Notes screen (Phase 6) with local Drift persistence, search, up to 3
 /// optional image paths per note, and delete confirmation.
 class NotesScreen extends ConsumerStatefulWidget {
@@ -37,11 +51,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
 
   Future<void> _openEditor({NoteWithImages? existing}) async {
     final subjects = ref.read(allSubjectsProvider).asData?.value ?? const [];
-    await showDialog<void>(
-      context: context,
-      builder: (context) =>
-          _NoteEditorDialog(existing: existing, subjects: subjects),
-    );
+    await showNoteEditorDialog(context, existing: existing, subjects: subjects);
   }
 
   Future<void> _confirmDelete(Note note) async {
