@@ -30,6 +30,12 @@ class IdeasDao extends DatabaseAccessor<AppDatabase> with _$IdeasDaoMixin {
     return query.get();
   }
 
+  Stream<List<Idea>> watchAllIdeas() {
+    return (select(
+      ideas,
+    )..orderBy([(t) => OrderingTerm.desc(t.createdAt)])).watch();
+  }
+
   Future<bool> updateIdea(Idea idea) {
     return update(ideas).replace(idea);
   }

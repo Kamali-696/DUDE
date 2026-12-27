@@ -157,7 +157,7 @@ void main() {
 
       final entries = [
         ('Tasks', 'No pending tasks'),
-        ('Idea Vault', 'Save every spark before it fades'),
+        ('Idea Vault', 'No ideas yet'),
         ('MoodSpace', 'Check in with how you feel'),
         ('Settings', 'Make Dude feel like yours'),
       ];
