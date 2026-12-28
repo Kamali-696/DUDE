@@ -1,25 +1,117 @@
-# Dude – Your Smart Personal Assistant
+<div align="center">
 
-Dude is a Flutter application. Android is the initial target platform.
+<img src="assets/branding/logo.png" alt="Dude logo: a winking sea otter holding a planner page with a tick" width="160">
 
-## Project layout
+# ;DUDE
 
-- `android/` contains the Android host project and native app configuration.
-- `assets/` holds images, icons, and fonts used by the app.
-- `lib/app/` contains app startup composition, routing, and theme setup.
-- `lib/core/` contains shared constants, utilities, errors, and reusable widgets.
-- `lib/features/` is organized by product feature; each feature owns its code.
-- `lib/main.dart` is the Dart entry point.
-- `test/` contains automated Flutter tests.
+**A cheerful, offline planner for students.**
 
-State management, navigation, persistence, and product features will be added in
-later phases.
+Classes, attendance, tasks and notes in one Android app, looked after by a small sea otter.
+
+</div>
+
+## Screenshots
+
+**Light mode**
+
+![Today, Schedule, Attendance and MoodSpace screens in light mode](docs/screenshots/light.png)
+
+**Dark mode**
+
+![Today, Tasks, Notes and More screens in dark mode](docs/screenshots/dark.png)
+
+**Loading animation:** the tide rises and fills ";DUDE" while the otter floats in and winks.
+
+![Four frames of the loading animation](docs/screenshots/loading.png)
+
+## Features
+
+| | |
+| --- | --- |
+| **Today** | Your classes, attendance and upcoming tasks on one screen, under a sky that changes with the time of day. |
+| **Schedule** | A weekly timetable for theory and lab periods. Add extra, substitute, rescheduled or cancelled classes for a single date. |
+| **Attendance** | Mark classes present, absent or cancelled for any date, and tap again to undo. Compare your percentage with a minimum you choose. |
+| **Tasks** | Priorities, deadlines, and pending and completed filters. |
+| **Notes** | Searchable notes with an optional subject and up to three photos. |
+| **Idea Vault** | Collect ideas with a category, a priority and a status from inbox to completed. |
+| **MoodSpace** | Pick a mood and get a short quote. The otter's face and shell change to match. |
+| **Notifications** | A morning briefing, task deadlines and your own daily reminders. |
+| **Appearance** | Pastel light mode, vivid dark mode, or automatic. |
+| **Backup** | Export your data to a JSON file and restore it later. |
+
+### Your data
+
+Dude has no account and no server. Everything is stored in a database on your phone.
+
+Uninstalling the app deletes that data, so export a backup first. Backups do not contain the photos attached to notes, only where they were stored.
+
+## Getting started
+
+You need:
+
+- [Flutter](https://docs.flutter.dev/get-started/install) with Dart 3.14.4 or later
+- The Android SDK
+- An Android phone with USB debugging turned on, or an emulator
+
+```sh
+git clone https://github.com/Kamali-696/DUDE.git
+cd DUDE
+flutter pub get
+flutter run
+```
+
+Android is the only platform the app is developed for. The other platform folders are Flutter's defaults.
+
+### Install on a phone
+
+```sh
+flutter build apk --release
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+```
+
+`-r` updates the app and keeps its data. Avoid `flutter install`, which uninstalls the old version first and erases it.
+
+Release builds are currently signed with the debug key of the computer that built them. That is fine for personal use, but an update must be built on the same computer, and publishing the app needs a proper signing key.
 
 ## Development
 
 ```sh
-flutter pub get
 flutter analyze
 flutter test
-flutter run
 ```
+
+After changing a database table or DAO, regenerate the Drift code:
+
+```sh
+dart run build_runner build
+```
+
+The mascot and logo are drawn in code, in `lib/core/widgets/dude_mascot.dart`. After changing the logo, regenerate the launcher icons:
+
+```sh
+flutter test tool/generate_app_icon.dart
+```
+
+The themed icon and notification icon are separate vector files in `android/app/src/main/res/drawable/`.
+
+### Project layout
+
+```text
+lib/
+  main.dart     Entry point
+  app/          App setup and navigation
+  core/         Database, theme, utilities and shared widgets
+  features/     One folder per feature: screen, data and providers
+test/           Automated tests, arranged like lib/
+tool/           Launcher icon generator
+assets/         Logo and fonts
+android/        Android project, icons and launch screen
+```
+
+### Built with
+
+- [Flutter](https://flutter.dev)
+- [Riverpod](https://riverpod.dev) for state
+- [go_router](https://pub.dev/packages/go_router) for navigation
+- [Drift](https://drift.simonbinder.eu) (SQLite) for storage
+- [flutter_local_notifications](https://pub.dev/packages/flutter_local_notifications) for reminders
