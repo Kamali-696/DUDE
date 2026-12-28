@@ -15,6 +15,7 @@ class MascotLook {
     required this.color,
     this.eyeOpen = 1,
     this.happyEyes = 0,
+    this.wink = 0,
     this.gazeX = 0,
     this.gazeSplit = 0,
     this.smile = 0.6,
@@ -33,6 +34,9 @@ class MascotLook {
 
   /// 0 = round eyes, 1 = upturned `^ ^` eyes.
   final double happyEyes;
+
+  /// 1 = right eye closed in a wink.
+  final double wink;
   final double gazeX;
 
   /// Sends the pupils in different directions.
@@ -54,6 +58,14 @@ class MascotLook {
     smile: 0.9,
     mouthOpen: 0.55,
     gazeX: -0.3,
+  );
+
+  /// The logo face: a wink, like the `;` in ";DUDE".
+  static const winking = MascotLook(
+    color: Color(0xFFFFC53D),
+    wink: 1,
+    smile: 1,
+    mouthOpen: 0.6,
   );
   static const delighted = MascotLook(
     color: Color(0xFFFF7DAE),
@@ -117,6 +129,7 @@ class MascotLook {
       color: Color.lerp(a.color, b.color, t)!,
       eyeOpen: mix(a.eyeOpen, b.eyeOpen),
       happyEyes: mix(a.happyEyes, b.happyEyes),
+      wink: mix(a.wink, b.wink),
       gazeX: mix(a.gazeX, b.gazeX),
       gazeSplit: mix(a.gazeSplit, b.gazeSplit),
       smile: mix(a.smile, b.smile),
@@ -280,9 +293,10 @@ class _MascotPainter extends CustomPainter {
     for (final side in const [-1.0, 1.0]) {
       final eye = Offset(50 + side * 13.5, 52);
       final open = look.eyeOpen.clamp(0.0, 1.1);
-      if (look.happyEyes > 0.5 || open < 0.18) {
+      final upturned = look.happyEyes > 0.5 || (side > 0 && look.wink > 0.5);
+      if (upturned || open < 0.18) {
         // Curved eyes: ^ when delighted, ‿ when asleep.
-        final bend = look.happyEyes > 0.5 ? -6.0 : 4.5;
+        final bend = upturned ? -6.0 : 4.5;
         canvas.drawPath(
           Path()
             ..moveTo(eye.dx - 5.5, eye.dy)

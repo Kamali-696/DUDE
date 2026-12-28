@@ -53,7 +53,7 @@ class FlutterLocalNotificationsClient implements LocalNotificationClient {
     if (_initialized) return;
     tz_data.initializeTimeZones();
     const androidSettings = AndroidInitializationSettings(
-      '@mipmap/ic_launcher',
+      '@drawable/ic_notification',
     );
     const settings = InitializationSettings(android: androidSettings);
     await _plugin.initialize(settings: settings);

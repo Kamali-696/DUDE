@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
+import '../core/widgets/dude_intro.dart';
 import '../features/attendance/providers/attendance_providers.dart';
 import '../features/notifications/providers/notification_providers.dart';
 import '../features/schedule/providers/schedule_providers.dart';
@@ -11,10 +12,13 @@ import '../features/today/providers/today_providers.dart';
 import 'router/app_router.dart';
 
 class DudeApp extends ConsumerStatefulWidget {
-  const DudeApp({super.key, this.router});
+  const DudeApp({super.key, this.router, this.showIntro = false});
 
   /// Optional router override for tests or custom initial routes.
   final GoRouter? router;
+
+  /// Plays the ";DUDE" loading animation while the app gets ready.
+  final bool showIntro;
 
   @override
   ConsumerState<DudeApp> createState() => _DudeAppState();
@@ -27,6 +31,7 @@ class _DudeAppState extends ConsumerState<DudeApp> {
   /// returns to the foreground so Today never shows yesterday.
   late final AppLifecycleListener _lifecycle;
   late DateTime _day;
+  late bool _introVisible = widget.showIntro;
 
   @override
   void initState() {
@@ -71,6 +76,17 @@ class _DudeAppState extends ConsumerState<DudeApp> {
       darkTheme: AppTheme.darkTheme,
       themeMode: ref.watch(themeModeProvider),
       routerConfig: _router,
+      builder: (context, child) => Stack(
+        fit: StackFit.expand,
+        children: [
+          child!,
+          if (_introVisible)
+            DudeIntro(
+              ready: !ref.watch(appSettingsProvider).isLoading,
+              onDone: () => setState(() => _introVisible = false),
+            ),
+        ],
+      ),
     );
   }
 }
