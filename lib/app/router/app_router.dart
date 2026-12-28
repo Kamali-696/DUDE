@@ -70,6 +70,8 @@ abstract final class AppRouter {
                   builder: (context, state) => ScheduleScreen(
                     onOpenSubjects: () =>
                         context.pushNamed(AppRoutes.subjectsName),
+                    onOpenAttendance: () =>
+                        context.goNamed(AppRoutes.attendanceName),
                   ),
                 ),
               ],

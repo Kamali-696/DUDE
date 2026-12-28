@@ -144,14 +144,17 @@ class _SubjectsScreenState extends ConsumerState<SubjectsScreen> {
                               decoration: BoxDecoration(
                                 color: subject.isArchived
                                     ? accent.soft(context)
-                                    : accent.color,
+                                    : null,
+                                gradient: subject.isArchived
+                                    ? null
+                                    : accent.block(context).gradient,
                                 borderRadius: BorderRadius.circular(17),
                               ),
                               child: Icon(
                                 Icons.menu_book_rounded,
                                 color: subject.isArchived
                                     ? accent.onSurface(context)
-                                    : accent.ink,
+                                    : accent.block(context).ink,
                               ),
                             ),
                             const SizedBox(width: 14),

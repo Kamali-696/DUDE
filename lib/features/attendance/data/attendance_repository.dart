@@ -96,7 +96,8 @@ class AttendanceRepository {
     }
     if (session.exceptionId != null) {
       for (final r in records) {
-        if (r.date == isoDate && r.timetableExceptionId == session.exceptionId) {
+        if (r.date == isoDate &&
+            r.timetableExceptionId == session.exceptionId) {
           return r;
         }
       }
@@ -121,7 +122,11 @@ class AttendanceRepository {
 
     final isoDate = ScheduleRepository.toIsoDate(date);
     final dayRecords = await _db.attendanceDao.getRecordsForDate(isoDate);
-    final existing = findRecordForSession(dayRecords, session, isoDate: isoDate);
+    final existing = findRecordForSession(
+      dayRecords,
+      session,
+      isoDate: isoDate,
+    );
     final cleanRemarks = remarks?.trim();
 
     if (existing != null) {
@@ -157,6 +162,22 @@ class AttendanceRepository {
             : Value(cleanRemarks),
       ),
     );
+  }
+
+  /// Removes the mark for [session] on [date], returning it to pending.
+  Future<void> clearAttendance({
+    required DateTime date,
+    required EffectiveClassSession session,
+  }) async {
+    final isoDate = ScheduleRepository.toIsoDate(date);
+    final existing = findRecordForSession(
+      await _db.attendanceDao.getRecordsForDate(isoDate),
+      session,
+      isoDate: isoDate,
+    );
+    if (existing != null) {
+      await _db.attendanceDao.deleteRecordById(existing.id);
+    }
   }
 
   /// Pure calculation helper computing overall and per-subject stats.

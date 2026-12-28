@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 import '../../../core/database/database_provider.dart';
 import '../data/settings_repository.dart';
@@ -13,6 +14,12 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
   @override
   Future<AppSettings> build() {
     return ref.watch(settingsRepositoryProvider).load();
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    await ref.read(settingsRepositoryProvider).setThemeMode(mode);
+    final current = state.asData?.value ?? const AppSettings();
+    state = AsyncValue.data(current.copyWith(themeMode: mode));
   }
 
   Future<void> setMinAttendanceThreshold(double value) async {
@@ -94,6 +101,11 @@ final appSettingsProvider =
     AsyncNotifierProvider<AppSettingsNotifier, AppSettings>(
       AppSettingsNotifier.new,
     );
+
+/// Chosen appearance (follows the phone while settings are still loading).
+final themeModeProvider = Provider<ThemeMode>((ref) {
+  return ref.watch(appSettingsProvider).value?.themeMode ?? ThemeMode.system;
+});
 
 /// Convenience synchronous selector for the global minimum attendance target
 /// (defaults to `75.0` while settings are still loading).

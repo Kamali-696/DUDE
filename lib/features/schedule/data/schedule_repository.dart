@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:drift/native.dart' show SqliteException;
 
 import '../../../core/database/app_database.dart';
@@ -241,10 +242,19 @@ class ScheduleRepository {
     try {
       await _db.timetableDao.deleteEntryById(id);
       return DeletePeriodOutcome.deleted;
-    } on SqliteException {
+    } on Exception catch (error) {
+      if (!_isConstraintError(error)) rethrow;
       await _db.timetableDao.setEntryActive(id, isActive: false);
       return DeletePeriodOutcome.deactivated;
     }
+  }
+
+  /// The database runs on a background isolate in the real app, where SQLite
+  /// errors arrive wrapped in a [DriftRemoteException].
+  static bool _isConstraintError(Object error) {
+    final cause = error is DriftRemoteException ? error.remoteCause : error;
+    const sqliteConstraint = 19;
+    return cause is SqliteException && cause.resultCode == sqliteConstraint;
   }
 
   void _validatePeriod({
@@ -644,7 +654,8 @@ class ScheduleRepository {
     try {
       await _db.timetableDao.deleteExceptionById(id);
       return true;
-    } on SqliteException {
+    } on Exception catch (error) {
+      if (!_isConstraintError(error)) rethrow;
       return false;
     }
   }

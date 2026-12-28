@@ -30,6 +30,12 @@ android {
         versionName = flutter.versionName
     }
 
+    lint {
+        // The release lint in this Android Gradle Plugin crashes on JDK 17 (it calls
+        // List.removeLast(), which needs JDK 21). Run lint manually if needed.
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

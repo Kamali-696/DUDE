@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../database/database_constants.dart';
 import '../theme/app_accents.dart';
 import '../theme/app_spacing.dart';
 import '../utils/friendly_dates.dart';
@@ -283,6 +284,8 @@ class DudeDateSwitcher extends StatelessWidget {
 }
 
 /// Present / Absent / Cancelled selector with meaningful colours.
+///
+/// Tapping the selected chip again reports [AttendanceStatus.pending] (undo).
 class DudeAttendanceChips extends StatelessWidget {
   const DudeAttendanceChips({
     super.key,
@@ -317,7 +320,8 @@ class DudeAttendanceChips extends StatelessWidget {
               fontSize: 13,
               color: selected == value ? accent.ink : accent.onSurface(context),
             ),
-            onSelected: (_) => onSelected(value),
+            onSelected: (isSelected) =>
+                onSelected(isSelected ? value : AttendanceStatus.pending),
           ),
       ],
     );

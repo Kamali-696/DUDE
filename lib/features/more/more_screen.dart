@@ -32,6 +32,7 @@ class MoreScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final settingsBlock = DudeAccents.slate.block(context);
     final tasks = ref.watch(allTasksProvider).asData?.value ?? const [];
     final pending = tasks.where((t) => !t.isCompleted).length;
     final ideas = ref.watch(allIdeasProvider).asData?.value.length ?? 0;
@@ -124,13 +125,13 @@ class MoreScreen extends ConsumerWidget {
                     index: 3,
                     child: DudeCard(
                       onTap: onOpenSettings,
-                      backgroundColor: DudeAccents.slate.color,
+                      gradient: settingsBlock.gradient,
                       padding: const EdgeInsets.all(18),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.tune_rounded,
-                            color: Colors.white,
+                            color: settingsBlock.ink,
                             size: 28,
                           ),
                           const SizedBox(width: 14),
@@ -141,21 +142,23 @@ class MoreScreen extends ConsumerWidget {
                                 Text(
                                   'Settings',
                                   style: theme.textTheme.titleLarge?.copyWith(
-                                    color: Colors.white,
+                                    color: settingsBlock.ink,
                                   ),
                                 ),
                                 Text(
-                                  'Alerts, attendance target, backup',
+                                  'Light or dark, alerts, backup',
                                   style: theme.textTheme.bodySmall?.copyWith(
-                                    color: Colors.white.withValues(alpha: 0.8),
+                                    color: settingsBlock.ink.withValues(
+                                      alpha: 0.85,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          const Icon(
+                          Icon(
                             Icons.arrow_forward_rounded,
-                            color: Colors.white,
+                            color: settingsBlock.ink,
                           ),
                         ],
                       ),
@@ -207,9 +210,10 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final block = accent.block(context);
     return DudeCard(
       onTap: onTap,
-      backgroundColor: accent.color,
+      gradient: block.gradient,
       padding: EdgeInsets.zero,
       child: ClipRRect(
         borderRadius: AppSpacing.cardBorderRadius,
@@ -229,7 +233,7 @@ class _Tile extends StatelessWidget {
                     child: Text(
                       title,
                       style: theme.textTheme.headlineSmall?.copyWith(
-                        color: accent.ink,
+                        color: block.ink,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -239,7 +243,7 @@ class _Tile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: accent.ink.withValues(alpha: 0.85),
+                      color: block.ink.withValues(alpha: 0.85),
                     ),
                   ),
                 ],

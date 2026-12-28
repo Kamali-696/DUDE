@@ -14,6 +14,7 @@ import '../../core/widgets/dude_empty_state.dart';
 import '../../core/widgets/dude_feature_header.dart';
 import '../../core/widgets/dude_gradient_background.dart';
 import '../../core/widgets/dude_section_header.dart';
+import '../attendance/providers/attendance_providers.dart';
 import 'data/schedule_repository.dart';
 import 'providers/schedule_providers.dart';
 import 'widgets/exception_form_dialog.dart';
@@ -24,9 +25,24 @@ import 'widgets/period_form_dialog.dart';
 /// Displays the recurring weekly timetable grouped by weekday and ordered by
 /// start time, plus one-off date exceptions and quick access to Subjects.
 class ScheduleScreen extends ConsumerWidget {
-  const ScheduleScreen({super.key, required this.onOpenSubjects});
+  const ScheduleScreen({
+    super.key,
+    required this.onOpenSubjects,
+    this.onOpenAttendance,
+  });
 
   final VoidCallback onOpenSubjects;
+  final VoidCallback? onOpenAttendance;
+
+  /// Opens Attendance on the latest date (today included) for [weekday].
+  void _markAttendance(WidgetRef ref, int weekday) {
+    final now = DateTime.now();
+    final daysBack = (now.weekday - weekday) % 7;
+    ref
+        .read(selectedAttendanceDateProvider.notifier)
+        .select(DateTime(now.year, now.month, now.day - daysBack));
+    onOpenAttendance!();
+  }
 
   static const List<(int, String)> _weekdayChips = [
     (1, 'Mon'),
@@ -255,6 +271,15 @@ class ScheduleScreen extends ConsumerWidget {
                                 entries[i].endTimeMinutes,
                           ),
                       ],
+                      if (onOpenAttendance != null) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        DudeButton(
+                          label: 'Mark attendance',
+                          icon: Icons.fact_check_rounded,
+                          isFullWidth: true,
+                          onPressed: () => _markAttendance(ref, selectedDay),
+                        ),
+                      ],
                     ],
                   );
                 },
@@ -371,7 +396,9 @@ class _DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? DudeAccents.blue.strong : Colors.white;
+    final block = DudeAccents.blue.block(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = selected ? DudeAccents.blue.strong : block.ink;
     return Semantics(
       button: true,
       selected: selected,
@@ -386,7 +413,7 @@ class _DayCell extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected
                 ? Colors.white
-                : Colors.white.withValues(alpha: 0.13),
+                : Colors.white.withValues(alpha: isDark ? 0.13 : 0.4),
             borderRadius: BorderRadius.circular(18),
           ),
           child: FittedBox(
@@ -409,7 +436,7 @@ class _DayCell extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: isToday
-                        ? (selected
+                        ? (selected || !isDark
                               ? DudeAccents.coral.color
                               : DudeAccents.sun.color)
                         : Colors.transparent,
@@ -473,7 +500,8 @@ class _PeriodCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = DudeAccents.forId(entry.subjectId);
-    final ink = accent.ink;
+    final block = accent.block(context);
+    final ink = block.ink;
     final start = ScheduleRepository.formatMinutes(entry.startTimeMinutes)
         .split(' ');
     // Longer classes are visibly taller.
@@ -505,7 +533,7 @@ class _PeriodCard extends StatelessWidget {
           Expanded(
             child: DudeCard(
               onTap: onEdit,
-              backgroundColor: accent.color,
+              gradient: block.gradient,
               padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: minHeight - 24),

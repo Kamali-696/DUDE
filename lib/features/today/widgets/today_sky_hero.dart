@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/friendly_dates.dart';
+import '../../../core/widgets/dude_feature_header.dart';
 import '../../../core/widgets/dude_mascot.dart';
 
 /// Colours of the painted landscape for one part of the day.
@@ -15,6 +16,7 @@ class SkyPhase {
     required this.orb,
     this.stars = false,
     this.clouds = 0,
+    this.ink = Colors.white,
   });
 
   final List<Color> sky;
@@ -22,6 +24,9 @@ class SkyPhase {
   final Color orb;
   final bool stars;
   final double clouds;
+
+  /// Greeting text on top of the sky.
+  final Color ink;
 
   static const dawn = SkyPhase(
     sky: [Color(0xFF5560D8), Color(0xFFC77FC4), Color(0xFFFFC08A)],
@@ -49,11 +54,42 @@ class SkyPhase {
     clouds: 0.08,
   );
 
-  static SkyPhase forHour(int hour) => switch (hour) {
-    >= 5 && < 8 => dawn,
-    >= 8 && < 17 => day,
-    >= 17 && < 20 => dusk,
-    _ => night,
+  // Light mode: the same skies as pastel gradients.
+  static const pastelDawn = SkyPhase(
+    sky: [Color(0xFFCFC8FF), Color(0xFFFFCFE3), Color(0xFFFFE6C2)],
+    hills: [Color(0xFFF3C4E0), Color(0xFFD9BDF5), Color(0xFFBFB2F0)],
+    orb: Color(0xFFFFD98A),
+    clouds: 0.7,
+    ink: Color(0xFF30206E),
+  );
+  static const pastelDay = SkyPhase(
+    sky: [Color(0xFFB5D4FF), Color(0xFFCFE5FF), Color(0xFFFDEBF5)],
+    hills: [Color(0xFFCDEFD9), Color(0xFFAFE6CD), Color(0xFF93D9C0)],
+    orb: Color(0xFFFFD873),
+    clouds: 0.85,
+    ink: Color(0xFF1D2A6B),
+  );
+  static const pastelDusk = SkyPhase(
+    sky: [Color(0xFFD3C3FF), Color(0xFFFFC2D6), Color(0xFFFFD9B5)],
+    hills: [Color(0xFFF7B9CB), Color(0xFFDDB0E6), Color(0xFFB9A3E6)],
+    orb: Color(0xFFFFCB7D),
+    clouds: 0.6,
+    ink: Color(0xFF40195C),
+  );
+  static const pastelNight = SkyPhase(
+    sky: [Color(0xFFB3B8F7), Color(0xFFCFC3FA), Color(0xFFF7D3EC)],
+    hills: [Color(0xFFC6B8F2), Color(0xFFAEA6EA), Color(0xFF9793DE)],
+    orb: Color(0xFFFFF6D6),
+    stars: true,
+    clouds: 0.4,
+    ink: Color(0xFF26205F),
+  );
+
+  static SkyPhase forHour(int hour, {bool pastel = false}) => switch (hour) {
+    >= 5 && < 8 => pastel ? pastelDawn : dawn,
+    >= 8 && < 17 => pastel ? pastelDay : day,
+    >= 17 && < 20 => pastel ? pastelDusk : dusk,
+    _ => pastel ? pastelNight : night,
   };
 }
 
@@ -105,7 +141,10 @@ class _TodaySkyHeroState extends State<TodaySkyHero>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final phase = SkyPhase.forHour(widget.now.hour);
+    final phase = SkyPhase.forHour(
+      widget.now.hour,
+      pastel: theme.brightness == Brightness.light,
+    );
     final topInset = MediaQuery.paddingOf(context).top;
     final textScale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
       1.0,
@@ -113,9 +152,7 @@ class _TodaySkyHeroState extends State<TodaySkyHero>
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: Colors.transparent,
-      ),
+      value: statusBarStyleFor(phase.ink),
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(40)),
         child: SizedBox(
@@ -147,7 +184,7 @@ class _TodaySkyHeroState extends State<TodaySkyHero>
                     Text(
                       FriendlyDates.short(widget.now, now: widget.now),
                       style: theme.textTheme.labelLarge?.copyWith(
-                        color: Colors.white,
+                        color: phase.ink,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -156,7 +193,7 @@ class _TodaySkyHeroState extends State<TodaySkyHero>
                       child: Text(
                         _greeting,
                         style: theme.textTheme.displayLarge?.copyWith(
-                          color: Colors.white,
+                          color: phase.ink,
                           fontSize: 40,
                         ),
                       ),
@@ -167,7 +204,7 @@ class _TodaySkyHeroState extends State<TodaySkyHero>
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: Colors.white,
+                        color: phase.ink,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

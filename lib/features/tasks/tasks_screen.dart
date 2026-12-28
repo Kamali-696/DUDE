@@ -212,7 +212,7 @@ class _ProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = DudeAccents.pink.ink;
+    final ink = DudeAccents.pink.block(context).ink;
     return TweenAnimationBuilder<double>(
       tween: Tween(end: value),
       duration: const Duration(milliseconds: 600),

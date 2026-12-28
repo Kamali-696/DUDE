@@ -138,8 +138,10 @@ abstract final class AppTheme {
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: primaryText,
-        foregroundColor: background,
+        backgroundColor: brightness == Brightness.light ? primary : primaryText,
+        foregroundColor: brightness == Brightness.light
+            ? onPrimary
+            : background,
         elevation: 3,
         highlightElevation: 1,
         shape: const StadiumBorder(),
@@ -162,6 +164,21 @@ abstract final class AppTheme {
                 ? background
                 : primaryText,
           ),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          backgroundColor: surface,
+          foregroundColor: secondaryText,
+          selectedBackgroundColor: brightness == Brightness.light
+              ? colorScheme.primaryContainer
+              : primary,
+          selectedForegroundColor: brightness == Brightness.light
+              ? primaryText
+              : onPrimary,
+          side: BorderSide(color: border),
+          minimumSize: const Size(0, 52),
+          textStyle: textTheme.labelLarge,
         ),
       ),
       dialogTheme: DialogThemeData(

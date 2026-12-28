@@ -253,14 +253,14 @@ class _IdeaCard extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: accent.color,
+              gradient: accent.block(context).gradient,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Icon(
               stage == 3
                   ? Icons.rocket_launch_rounded
                   : Icons.lightbulb_rounded,
-              color: accent.ink,
+              color: accent.block(context).ink,
             ),
           ),
           const SizedBox(width: AppSpacing.sm),

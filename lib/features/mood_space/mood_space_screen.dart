@@ -51,10 +51,10 @@ class MoodSpaceScreen extends ConsumerWidget {
     // Room colour: a paler (or deeper) version of Dude's own colour.
     final top = isDark
         ? Color.lerp(look.color, const Color(0xFF12112A), 0.62)!
-        : Color.lerp(look.color, Colors.white, 0.28)!;
+        : Color.lerp(look.color, Colors.white, 0.5)!;
     final bottom = isDark
         ? const Color(0xFF12112A)
-        : Color.lerp(look.color, Colors.white, 0.78)!;
+        : Color.lerp(const Color(0xFFFCF7FF), look.color, 0.16)!;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: statusBarStyleFor(ink),
