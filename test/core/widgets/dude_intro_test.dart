@@ -21,14 +21,12 @@ void main() {
     await tester.pumpWidget(intro(ready: false));
     await tester.pump(const Duration(milliseconds: 900));
 
-    final word = tester.getRect(
-      find.ancestor(of: find.text(';'), matching: find.byType(Row)),
-    );
+    final word = tester.getRect(find.byKey(DudeIntro.wordKey).first);
     final screen = tester.getRect(find.byType(DudeIntro));
     expect(word.center.dx, moreOrLessEquals(screen.center.dx));
     expect(word.center.dy, moreOrLessEquals(screen.center.dy));
 
-    // Keeps waving while loading.
+    // Keeps rolling while loading.
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }

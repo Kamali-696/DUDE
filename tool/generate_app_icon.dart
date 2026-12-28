@@ -25,9 +25,7 @@ const _background = BoxDecoration(
 );
 
 /// Android keeps the central 66 of 108 dp visible under every mask.
-const _foreground = Center(
-  child: DudeMascot(look: MascotLook.winking, size: 66),
-);
+const _foreground = Center(child: DudeMascot.logo(size: 60));
 
 void main() {
   testWidgets('writes launcher icons', (tester) async {
@@ -69,9 +67,7 @@ void main() {
       decoration: _background.copyWith(
         borderRadius: BorderRadius.circular(size * 0.24),
       ),
-      child: Center(
-        child: DudeMascot(look: MascotLook.winking, size: size * 0.78),
-      ),
+      child: Center(child: DudeMascot.logo(size: size * 0.8)),
     );
 
     for (final MapEntry(key: name, value: scale) in _densities.entries) {

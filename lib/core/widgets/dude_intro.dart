@@ -3,18 +3,20 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_accents.dart';
 import '../theme/app_colors.dart';
 import 'dude_feature_header.dart';
 import 'dude_mascot.dart';
 
-/// Opening animation: ";DUDE" bounces into the centre of the screen, Dude pops
-/// up behind it and winks, then everything fades into the app.
+/// Opening animation: the tide rises and fills ";DUDE" like a glass while Dude
+/// floats in on his back and winks. Then the sea sweeps up into the app.
 ///
-/// The letters keep waving until [ready], so it doubles as a loading state. A
+/// The waves keep rolling until [ready], so it doubles as a loading state. A
 /// tap skips it.
 class DudeIntro extends StatefulWidget {
   const DudeIntro({super.key, required this.ready, required this.onDone});
+
+  /// The centred word; drawn once empty and once filled.
+  static const wordKey = ValueKey('dude-intro-word');
 
   final bool ready;
   final VoidCallback onDone;
@@ -24,26 +26,21 @@ class DudeIntro extends StatefulWidget {
 }
 
 class _DudeIntroState extends State<DudeIntro> with TickerProviderStateMixin {
-  static const _letters = [
-    (';', DudeAccents.coral),
-    ('D', DudeAccents.violet),
-    ('U', DudeAccents.blue),
-    ('D', DudeAccents.green),
-    ('E', DudeAccents.pink),
-  ];
-
-  /// Where the repeatable letter wave starts on [_play].
-  static const _waveStart = 0.5;
+  /// The tide is in by here; the rest of [_play] is one seamless wave that
+  /// repeats while loading.
+  static const _tideIn = 0.55;
+  static const _wordSize = 84.0;
+  static const _otterWidth = 190.0;
 
   late final AnimationController _play = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1900),
+    duration: const Duration(milliseconds: 2400),
   )..addStatusListener(_onPlayed);
 
   late final AnimationController _leave =
       AnimationController(
         vsync: this,
-        duration: const Duration(milliseconds: 320),
+        duration: const Duration(milliseconds: 520),
       )..addStatusListener((status) {
         if (status.isCompleted) widget.onDone();
       });
@@ -55,7 +52,7 @@ class _DudeIntroState extends State<DudeIntro> with TickerProviderStateMixin {
     if (widget.ready) {
       _leave.forward();
     } else if (!MediaQuery.disableAnimationsOf(context)) {
-      _play.forward(from: _waveStart);
+      _play.forward(from: _tideIn);
     }
   }
 
@@ -88,30 +85,104 @@ class _DudeIntroState extends State<DudeIntro> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  /// Progress of the slice of the timeline from [start] lasting [length].
-  double _slice(double start, double length) =>
-      ((_play.value - start) / length).clamp(0.0, 1.0);
-
-  Widget _letter(BuildContext context, int index) {
-    final (glyph, accent) = _letters[index];
-    final enter = _slice(0.04 + index * 0.055, 0.24);
-    final wave = _slice(_waveStart + 0.02 + index * 0.05, 0.22);
-    final pop = Curves.easeOutBack.transform(enter);
-    final lift = 70 * (1 - pop) - 16 * math.sin(math.pi * wave);
-    return Transform.translate(
-      offset: Offset(0, lift),
-      child: Opacity(
-        opacity: (enter * 2.5).clamp(0.0, 1.0),
+  Widget _word(BuildContext context, Color color) => Center(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
         child: Text(
-          glyph,
+          ';DUDE',
+          key: DudeIntro.wordKey,
+          textScaler: TextScaler.noScaling,
           style: Theme.of(context).textTheme.displayLarge?.copyWith(
-            fontSize: 76,
+            fontSize: _wordSize,
             height: 1,
-            letterSpacing: 0,
-            color: accent.color,
+            letterSpacing: 2,
+            color: color,
           ),
         ),
       ),
+    ),
+  );
+
+  Widget _scene(BuildContext context, Size size) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final ink = Theme.of(context).colorScheme.onSurface;
+    final play = _play.value;
+
+    // One whole turn over the repeating part, so the loop has no seam.
+    final phase = 2 * math.pi * (play - _tideIn) / (1 - _tideIn);
+    final tide = Curves.easeInOutCubic.transform(
+      (play / _tideIn).clamp(0.0, 1.0),
+    );
+    final sweep = still ? 0.0 : Curves.easeInCubic.transform(_leave.value);
+
+    // The sea settles just above the word, then sweeps off the top.
+    final low = size.height + 30;
+    final high = size.height / 2 - _wordSize * 0.72;
+    final level = low + (high - low) * tide - (high + 160) * sweep;
+
+    final front = _Wave(level: level, phase: phase, height: 9);
+    final back = _Wave(level: level - 9, phase: 1.6 - phase, height: 11);
+
+    final drift = Curves.easeOutCubic.transform(
+      (play / _tideIn).clamp(0.0, 1.0),
+    );
+    final centre = size.width / 2;
+    final otterX = -_otterWidth + (centre + _otterWidth) * drift;
+    const otterHeight = _otterWidth * DudeMascot.floatingAspect;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _word(context, ink.withValues(alpha: 0.14)),
+        ClipPath(
+          clipper: back,
+          child: ColoredBox(
+            color: dark ? const Color(0xFF3B3F8F) : const Color(0xFFCFE3FF),
+          ),
+        ),
+        Positioned(
+          left: otterX - _otterWidth / 2,
+          // The water crosses him near his chin, whatever the swell.
+          top: front.yAt(otterX, size.width) - otterHeight * 0.83,
+          child: Transform.rotate(
+            angle: front.slopeAt(otterX, size.width) * 0.8,
+            child: DudeMascot.floating(
+              size: _otterWidth,
+              look: play > 0.66 ? MascotLook.winking : MascotLook.cheerful,
+            ),
+          ),
+        ),
+        ClipPath(
+          clipper: front,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0.3, 0.6, 1],
+                colors: dark
+                    ? const [
+                        Color(0xFF4C63C9),
+                        Color(0xFF4A3F9E),
+                        Color(0xFF241F55),
+                      ]
+                    : const [
+                        Color(0xFFAEE6F5),
+                        Color(0xFFC9C6FF),
+                        Color(0xFFFFCFE6),
+                      ],
+              ),
+            ),
+            child: CustomPaint(
+              painter: _Bubbles(play),
+              child: _word(context, dark ? Colors.white : ink),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -131,61 +202,21 @@ class _DudeIntroState extends State<DudeIntro> with TickerProviderStateMixin {
               },
               child: AnimatedBuilder(
                 animation: Listenable.merge([_play, _leave]),
-                builder: (context, _) {
-                  final rise = Curves.easeOutBack.transform(_slice(0.3, 0.24));
-                  return Opacity(
-                    opacity: 1 - _leave.value,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: DudeColors.of(context).backgroundGradient,
-                      ),
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: Center(
-                          child: Transform.scale(
-                            scale: 1 + 0.12 * _leave.value,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: MediaQuery.withNoTextScaling(
-                                // The word sets the size, so it is exactly
-                                // centred; Dude hangs above it.
-                                child: Stack(
-                                  clipBehavior: Clip.none,
-                                  alignment: Alignment.center,
-                                  children: [
-                                    Positioned(
-                                      top: -104 + 80 * (1 - rise),
-                                      child: Opacity(
-                                        opacity: rise.clamp(0.0, 1.0),
-                                        child: DudeMascot(
-                                          size: 116,
-                                          look: _play.value > 0.62
-                                              ? MascotLook.winking
-                                              : MascotLook.cheerful,
-                                        ),
-                                      ),
-                                    ),
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        for (
-                                          var i = 0;
-                                          i < _letters.length;
-                                          i++
-                                        )
-                                          _letter(context, i),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                builder: (context, _) => Opacity(
+                  // Fade once the sea covers most of the screen.
+                  opacity: 1 - ((_leave.value - 0.55) / 0.45).clamp(0.0, 1.0),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: DudeColors.of(context).backgroundGradient,
+                    ),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: LayoutBuilder(
+                        builder: (context, box) => _scene(context, box.biggest),
                       ),
                     ),
-                  );
-                },
+                  ),
+                ),
               ),
             ),
           ),
@@ -193,4 +224,76 @@ class _DudeIntroState extends State<DudeIntro> with TickerProviderStateMixin {
       ),
     );
   }
+}
+
+/// Everything below a rolling waterline.
+class _Wave extends CustomClipper<Path> {
+  const _Wave({required this.level, required this.phase, required this.height});
+
+  final double level;
+  final double phase;
+  final double height;
+
+  double yAt(double x, double width) =>
+      level + height * math.sin(x / width * 2.6 * math.pi + phase);
+
+  double slopeAt(double x, double width) =>
+      height *
+      math.cos(x / width * 2.6 * math.pi + phase) *
+      (2.6 * math.pi / width);
+
+  @override
+  Path getClip(Size size) {
+    final path = Path()..moveTo(0, yAt(0, size.width));
+    for (var x = 6.0; x < size.width + 6; x += 6) {
+      path.lineTo(x, yAt(x, size.width));
+    }
+    return path
+      ..lineTo(size.width + 6, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(_Wave oldClipper) =>
+      oldClipper.level != level || oldClipper.phase != phase;
+}
+
+/// Bubbles drifting up through the water.
+class _Bubbles extends CustomPainter {
+  const _Bubbles(this.play);
+
+  final double play;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (x, start, radius) in const [
+      (0.12, 0.1, 7.0),
+      (0.27, 0.65, 4.0),
+      (0.44, 0.35, 5.5),
+      (0.63, 0.85, 8.0),
+      (0.78, 0.2, 4.5),
+      (0.9, 0.55, 6.0),
+    ]) {
+      // A whole number of trips per repeat keeps the loop seamless.
+      final trip =
+          (start +
+              (play - _DudeIntroState._tideIn) /
+                  (1 - _DudeIntroState._tideIn)) %
+          1;
+      final at = Offset(
+        size.width * x + 5 * math.sin(trip * 2 * math.pi),
+        size.height * (1 - 0.42 * trip),
+      );
+      final fade = math.sin(math.pi * trip);
+      canvas.drawCircle(
+        at,
+        radius,
+        Paint()..color = Colors.white.withValues(alpha: 0.38 * fade),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Bubbles oldDelegate) => oldDelegate.play != play;
 }
