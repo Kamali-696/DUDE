@@ -225,21 +225,22 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                   final overall = stats.overall;
                   final pct = overall.percentage;
                   final below = stats.meetsThreshold == false;
-                  final accent = below ? DudeAccents.coral : DudeAccents.green;
+                  final block = (below ? DudeAccents.coral : DudeAccents.green)
+                      .block(context);
                   return DudeCard(
                     onTap: widget.onOpenAttendance,
-                    backgroundColor: accent.color,
+                    gradient: block.gradient,
                     child: Row(
                       children: [
                         DudeRing(
                           value: (pct ?? 0) / 100,
                           target: stats.defaultThreshold / 100,
-                          color: accent.ink,
-                          track: accent.ink.withValues(alpha: 0.16),
+                          color: block.ink,
+                          track: block.ink.withValues(alpha: 0.16),
                           child: Text(
                             pct == null ? '—' : '${pct.toStringAsFixed(1)}%',
                             style: theme.textTheme.titleLarge?.copyWith(
-                              color: accent.ink,
+                              color: block.ink,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -256,7 +257,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                                   threshold: stats.defaultThreshold,
                                 ),
                                 style: theme.textTheme.titleMedium?.copyWith(
-                                  color: accent.ink,
+                                  color: block.ink,
                                 ),
                               ),
                               const SizedBox(height: 6),
@@ -265,7 +266,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                                 '${overall.absent} absent, '
                                 '${overall.cancelled} cancelled',
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: accent.ink.withValues(alpha: 0.85),
+                                  color: block.ink.withValues(alpha: 0.85),
                                 ),
                               ),
                             ],
@@ -503,6 +504,7 @@ class _TodayClassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = DudeAccents.forId(session.subjectId);
+    final block = accent.block(context);
     final start = ScheduleRepository.formatMinutes(session.startTimeMinutes)
         .split(' ');
     final source = switch (session.sourceType) {
@@ -524,7 +526,7 @@ class _TodayClassCard extends StatelessWidget {
               width: 68,
               padding: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(
-                color: accent.color,
+                gradient: block.gradient,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: FittedBox(
@@ -535,14 +537,14 @@ class _TodayClassCard extends StatelessWidget {
                     Text(
                       start.first,
                       style: theme.textTheme.headlineSmall?.copyWith(
-                        color: accent.ink,
+                        color: block.ink,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     Text(
                       start.last,
                       style: theme.textTheme.labelMedium?.copyWith(
-                        color: accent.ink,
+                        color: block.ink,
                       ),
                     ),
                   ],
@@ -570,10 +572,10 @@ class _TodayClassCard extends StatelessWidget {
                           DudeTag(
                             label: moment!,
                             background: moment == 'Now'
-                                ? accent.color
+                                ? block.color
                                 : accent.soft(context),
                             foreground: moment == 'Now'
-                                ? accent.ink
+                                ? block.ink
                                 : accent.onSurface(context),
                           ),
                       ],

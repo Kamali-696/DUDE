@@ -344,10 +344,10 @@ class _IconTile extends StatelessWidget {
     width: 40,
     height: 40,
     decoration: BoxDecoration(
-      color: accent.color,
+      gradient: accent.block(context).gradient,
       borderRadius: BorderRadius.circular(13),
     ),
-    child: Icon(icon, size: 20, color: accent.ink),
+    child: Icon(icon, size: 20, color: accent.block(context).ink),
   );
 }
 

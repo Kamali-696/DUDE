@@ -396,7 +396,9 @@ class _DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? DudeAccents.blue.strong : Colors.white;
+    final block = DudeAccents.blue.block(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = selected ? DudeAccents.blue.strong : block.ink;
     return Semantics(
       button: true,
       selected: selected,
@@ -411,7 +413,7 @@ class _DayCell extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected
                 ? Colors.white
-                : Colors.white.withValues(alpha: 0.13),
+                : Colors.white.withValues(alpha: isDark ? 0.13 : 0.4),
             borderRadius: BorderRadius.circular(18),
           ),
           child: FittedBox(
@@ -434,7 +436,7 @@ class _DayCell extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: isToday
-                        ? (selected
+                        ? (selected || !isDark
                               ? DudeAccents.coral.color
                               : DudeAccents.sun.color)
                         : Colors.transparent,
@@ -498,7 +500,8 @@ class _PeriodCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = DudeAccents.forId(entry.subjectId);
-    final ink = accent.ink;
+    final block = accent.block(context);
+    final ink = block.ink;
     final start = ScheduleRepository.formatMinutes(entry.startTimeMinutes)
         .split(' ');
     // Longer classes are visibly taller.
@@ -530,7 +533,7 @@ class _PeriodCard extends StatelessWidget {
           Expanded(
             child: DudeCard(
               onTap: onEdit,
-              backgroundColor: accent.color,
+              gradient: block.gradient,
               padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: minHeight - 24),

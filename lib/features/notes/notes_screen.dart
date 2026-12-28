@@ -273,7 +273,12 @@ class _NoteCard extends StatelessWidget {
             if (hasImages)
               _NoteCover(path: item.imagePaths.first)
             else
-              Container(height: 8, color: accent.color),
+              Container(
+                height: 8,
+                decoration: BoxDecoration(
+                  gradient: accent.block(context).gradient,
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 6, 6),
               child: Column(

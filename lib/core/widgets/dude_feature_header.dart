@@ -35,16 +35,18 @@ class DudeFeatureHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ink = accent.ink;
+    final block = accent.block(context);
+    final ink = block.ink;
+    final isPastel = theme.brightness == Brightness.light;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: statusBarStyleFor(ink),
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(36)),
-        child: ColoredBox(
-          color: accent.color,
+        child: DecoratedBox(
+          decoration: BoxDecoration(gradient: block.gradient),
           child: CustomPaint(
-            painter: _MotifPainter(motif, ink),
+            painter: _MotifPainter(motif, ink, isPastel),
             child: SafeArea(
               bottom: false,
               child: Padding(
@@ -128,7 +130,8 @@ class DudeOnAccent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ink = accent.ink;
+    final block = accent.block(context);
+    final ink = block.ink;
     return Theme(
       data: theme.copyWith(
         chipTheme: theme.chipTheme.copyWith(
@@ -136,15 +139,18 @@ class DudeOnAccent extends StatelessWidget {
             (states) => states.contains(WidgetState.selected)
                 ? ink
                 // Opaque blend: chips paint translucent fills over white.
-                : Color.alphaBlend(ink.withValues(alpha: 0.14), accent.color),
+                : Color.alphaBlend(
+                    theme.brightness == Brightness.light
+                        ? Colors.white.withValues(alpha: 0.6)
+                        : ink.withValues(alpha: 0.14),
+                    block.color,
+                  ),
           ),
           labelStyle: theme.textTheme.labelLarge?.copyWith(
             fontSize: 13.5,
             color: WidgetStateColor.resolveWith(
               (states) => states.contains(WidgetState.selected)
-                  ? (ink.computeLuminance() > 0.5
-                        ? accent.strong
-                        : accent.color)
+                  ? (ink.computeLuminance() > 0.5 ? accent.strong : block.color)
                   : ink,
             ),
           ),
@@ -182,15 +188,20 @@ class DudeRoundIconButton extends StatelessWidget {
 }
 
 class _MotifPainter extends CustomPainter {
-  const _MotifPainter(this.motif, this.ink);
+  const _MotifPainter(this.motif, this.ink, this.isPastel);
 
   final DudeMotif motif;
   final Color ink;
+  final bool isPastel;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final light = Paint()..color = Colors.white.withValues(alpha: 0.13);
-    final shade = Paint()..color = Colors.black.withValues(alpha: 0.07);
+    final light = Paint()
+      ..color = Colors.white.withValues(alpha: isPastel ? 0.34 : 0.13);
+    final shade = Paint()
+      ..color = isPastel
+          ? ink.withValues(alpha: 0.05)
+          : Colors.black.withValues(alpha: 0.07);
     final w = size.width;
     final h = size.height;
 
@@ -211,7 +222,7 @@ class _MotifPainter extends CustomPainter {
         final ring = Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 16
-          ..color = Colors.white.withValues(alpha: 0.16);
+          ..color = Colors.white.withValues(alpha: isPastel ? 0.36 : 0.16);
         for (var r = 34.0; r < 190; r += 36) {
           canvas.drawCircle(Offset(w - 10, 16), r, ring);
         }
@@ -285,5 +296,6 @@ class _MotifPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MotifPainter old) => old.motif != motif || old.ink != ink;
+  bool shouldRepaint(_MotifPainter old) =>
+      old.motif != motif || old.ink != ink || old.isPastel != isPastel;
 }

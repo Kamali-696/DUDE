@@ -272,7 +272,7 @@ class _OverallSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const ink = Color(0xFF00281C);
+    final ink = DudeAccents.green.block(context).ink;
     final overall = stats.overall;
     final pct = overall.percentage;
 
@@ -442,13 +442,15 @@ class _SubjectBlock extends StatelessWidget {
       height: 44,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: accent.color,
+        gradient: accent.block(context).gradient,
         borderRadius: BorderRadius.circular(15),
       ),
       child: Text(
         name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase(),
-        style: Theme.of(context).textTheme.headlineSmall
-            ?.copyWith(color: accent.ink, fontWeight: FontWeight.w800),
+        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+          color: accent.block(context).ink,
+          fontWeight: FontWeight.w800,
+        ),
       ),
     ),
   );

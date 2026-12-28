@@ -6,14 +6,14 @@ import 'package:material_ui/material_ui.dart';
 /// instead of scattering hard-coded hex values across widgets.
 abstract final class AppColors {
   // Light theme palette
-  static const Color lightBackground = Color(0xFFF5F4FB);
+  static const Color lightBackground = Color(0xFFF6F2FE);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightLavender = Color(0xFFE9E2FF);
   static const Color lightMint = Color(0xFFCDF5E6);
   static const Color lightSkyBlue = Color(0xFFDFE6FF);
   static const Color lightPeach = Color(0xFFFFE0D8);
   static const Color lightTextPrimary = Color(0xFF1C1A36);
-  static const Color lightAccent = Color(0xFF4B37C8);
+  static const Color lightAccent = Color(0xFF6A56D4);
 
   // Light supporting neutrals & semantics
   static const Color lightTextSecondary = Color(0xFF5F5D78);
@@ -39,26 +39,18 @@ abstract final class AppColors {
   static const Color darkError = Color(0xFFF299A7);
   static const Color darkOnError = Color(0xFF17142F);
 
-  /// Soft light-mode background gradient (lavender → sky blue → mint).
+  /// Pastel light-mode background gradient (blush → lavender → sky).
   static const LinearGradient lightBackgroundGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [
-      Color(0xFFF7F5FC),
-      Color(0xFFF3F4FC),
-      Color(0xFFF1F3FB),
-    ],
+    colors: [Color(0xFFFFF3F8), Color(0xFFF4F0FF), Color(0xFFEAF6FF)],
   );
 
   /// Soft dark-mode background gradient with calm midnight pastel depth.
   static const LinearGradient darkBackgroundGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [
-      Color(0xFF141330),
-      Color(0xFF12112A),
-      Color(0xFF100F26),
-    ],
+    colors: [Color(0xFF141330), Color(0xFF12112A), Color(0xFF100F26)],
   );
 
   /// Subtle lavender-to-sky card gradient for light mode.
@@ -72,10 +64,7 @@ abstract final class AppColors {
   static const LinearGradient darkCardGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [
-      Color(0xFF2B2840),
-      Color(0xFF232C3C),
-    ],
+    colors: [Color(0xFF2B2840), Color(0xFF232C3C)],
   );
 
   /// Warm peach-to-lavender accent card gradient for light mode.
@@ -89,10 +78,7 @@ abstract final class AppColors {
   static const LinearGradient darkWarmGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [
-      Color(0xFF362C2B),
-      Color(0xFF2C273D),
-    ],
+    colors: [Color(0xFF362C2B), Color(0xFF2C273D)],
   );
 }
 
