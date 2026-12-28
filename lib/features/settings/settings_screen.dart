@@ -87,6 +87,34 @@ class SettingsScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 // Separate list children, so off-screen sections build lazily.
                 for (final section in <Widget>[
+                  const DudeSectionHeader(title: 'Appearance'),
+                  const SizedBox(height: AppSpacing.xs),
+                  SegmentedButton<ThemeMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text('Auto'),
+                        icon: Icon(Icons.brightness_auto_rounded),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: Text('Light'),
+                        icon: Icon(Icons.wb_sunny_rounded),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: Text('Dark'),
+                        icon: Icon(Icons.nightlight_round),
+                      ),
+                    ],
+                    selected: {settings.themeMode},
+                    showSelectedIcon: false,
+                    expandedInsets: EdgeInsets.zero,
+                    onSelectionChanged: (choice) =>
+                        notifier.setThemeMode(choice.single),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+
                   const DudeSectionHeader(title: 'Attendance'),
                   const SizedBox(height: AppSpacing.xs),
                   DudeCard(

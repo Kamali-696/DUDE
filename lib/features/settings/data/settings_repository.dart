@@ -1,7 +1,10 @@
+import 'package:material_ui/material_ui.dart' show ThemeMode;
+
 import '../../../core/database/app_database.dart';
 
 /// Keys stored in the Drift `Settings` key-value table.
 abstract final class SettingsKeys {
+  static const String themeMode = 'theme_mode';
   static const String minAttendanceThreshold = 'min_attendance_threshold';
   static const String morningBriefingHour = 'morning_briefing_hour';
   static const String morningBriefingMinute = 'morning_briefing_minute';
@@ -26,6 +29,7 @@ class SettingsValidationException implements Exception {
 /// Strongly typed local app preferences for Settings & Morning Briefing.
 class AppSettings {
   const AppSettings({
+    this.themeMode = ThemeMode.system,
     this.minAttendanceThreshold = 75.0,
     this.morningBriefingHour = 7,
     this.morningBriefingMinute = 0,
@@ -37,6 +41,8 @@ class AppSettings {
     this.briefingIncludeMotivation = true,
   });
 
+  /// Light, dark, or following the phone.
+  final ThemeMode themeMode;
   final double minAttendanceThreshold;
   final int morningBriefingHour;
   final int morningBriefingMinute;
@@ -51,6 +57,7 @@ class AppSettings {
       morningBriefingHour * 60 + morningBriefingMinute;
 
   AppSettings copyWith({
+    ThemeMode? themeMode,
     double? minAttendanceThreshold,
     int? morningBriefingHour,
     int? morningBriefingMinute,
@@ -62,6 +69,7 @@ class AppSettings {
     bool? briefingIncludeMotivation,
   }) {
     return AppSettings(
+      themeMode: themeMode ?? this.themeMode,
       minAttendanceThreshold:
           minAttendanceThreshold ?? this.minAttendanceThreshold,
       morningBriefingHour: morningBriefingHour ?? this.morningBriefingHour,
@@ -99,7 +107,12 @@ class SettingsRepository {
       return parsed;
     }
 
-    int parseInt(String key, int fallback, {required int min, required int max}) {
+    int parseInt(
+      String key,
+      int fallback, {
+      required int min,
+      required int max,
+    }) {
       final raw = map[key];
       if (raw == null) return fallback;
       final parsed = int.tryParse(raw);
@@ -114,6 +127,9 @@ class SettingsRepository {
     }
 
     return AppSettings(
+      themeMode:
+          ThemeMode.values.asNameMap()[map[SettingsKeys.themeMode]] ??
+          ThemeMode.system,
       minAttendanceThreshold: parseDouble(
         SettingsKeys.minAttendanceThreshold,
         75.0,
@@ -130,10 +146,7 @@ class SettingsRepository {
         min: 0,
         max: 59,
       ),
-      notificationsEnabled: parseBool(
-        SettingsKeys.notificationsEnabled,
-        true,
-      ),
+      notificationsEnabled: parseBool(SettingsKeys.notificationsEnabled, true),
       morningBriefingEnabled: parseBool(
         SettingsKeys.morningBriefingEnabled,
         true,
@@ -142,10 +155,7 @@ class SettingsRepository {
         SettingsKeys.briefingIncludeSchedule,
         true,
       ),
-      briefingIncludeTasks: parseBool(
-        SettingsKeys.briefingIncludeTasks,
-        true,
-      ),
+      briefingIncludeTasks: parseBool(SettingsKeys.briefingIncludeTasks, true),
       briefingIncludeAttendance: parseBool(
         SettingsKeys.briefingIncludeAttendance,
         true,
@@ -156,6 +166,9 @@ class SettingsRepository {
       ),
     );
   }
+
+  Future<void> setThemeMode(ThemeMode mode) =>
+      _db.settingsDao.setValue(SettingsKeys.themeMode, mode.name);
 
   Future<void> setMinAttendanceThreshold(double value) async {
     if (value < 0 || value > 100) {

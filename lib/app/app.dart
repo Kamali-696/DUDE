@@ -6,6 +6,7 @@ import '../core/theme/app_theme.dart';
 import '../features/attendance/providers/attendance_providers.dart';
 import '../features/notifications/providers/notification_providers.dart';
 import '../features/schedule/providers/schedule_providers.dart';
+import '../features/settings/providers/settings_providers.dart';
 import '../features/today/providers/today_providers.dart';
 import 'router/app_router.dart';
 
@@ -68,7 +69,7 @@ class _DudeAppState extends ConsumerState<DudeApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
+      themeMode: ref.watch(themeModeProvider),
       routerConfig: _router,
     );
   }

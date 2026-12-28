@@ -164,6 +164,17 @@ abstract final class AppTheme {
           ),
         ),
       ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          backgroundColor: surface,
+          foregroundColor: secondaryText,
+          selectedBackgroundColor: colorScheme.primaryContainer,
+          selectedForegroundColor: primaryText,
+          side: BorderSide(color: border),
+          minimumSize: const Size(0, 52),
+          textStyle: textTheme.labelLarge,
+        ),
+      ),
       dialogTheme: DialogThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,

@@ -145,7 +145,7 @@ class MoreScreen extends ConsumerWidget {
                                   ),
                                 ),
                                 Text(
-                                  'Alerts, attendance target, backup',
+                                  'Light or dark, alerts, backup',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: Colors.white.withValues(alpha: 0.8),
                                   ),
