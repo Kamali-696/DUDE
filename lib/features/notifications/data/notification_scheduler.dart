@@ -241,6 +241,10 @@ class NotificationScheduler {
     return client.cancel(NotificationIds.forPersonalReminder(reminderId));
   }
 
+  Future<void> cancelTaskReminder(int taskId) {
+    return client.cancel(NotificationIds.forTask(taskId));
+  }
+
   Future<void> cancelAll() => client.cancelAll();
 
   /// Requests notification permissions when notifications are enabled.

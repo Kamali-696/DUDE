@@ -1,16 +1,21 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_accents.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/widgets/dude_bits.dart';
 import '../../core/widgets/dude_card.dart';
+import '../../core/widgets/dude_feature_header.dart';
 import '../../core/widgets/dude_gradient_background.dart';
-import '../../core/widgets/dude_section_header.dart';
+import '../../core/widgets/dude_mascot.dart';
+import '../idea_vault/providers/ideas_providers.dart';
+import '../tasks/providers/tasks_providers.dart';
 
-/// Hub screen listing secondary destinations kept off the bottom bar.
+/// Hub for Dude's secondary destinations, laid out as a colourful bento.
 ///
 /// Navigation callbacks are injected from [AppRouter] to keep route strings
 /// centralized in one place.
-class MoreScreen extends StatelessWidget {
+class MoreScreen extends ConsumerWidget {
   const MoreScreen({
     super.key,
     required this.onOpenTasks,
@@ -25,140 +30,251 @@ class MoreScreen extends StatelessWidget {
   final VoidCallback onOpenSettings;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final dudeColors = DudeColors.of(context);
-
-    final items = [
-      _MoreMenuItem(
-        title: 'Tasks',
-        subtitle: 'Assignments, reminders, and upcoming deadlines',
-        icon: Icons.check_circle_outline_rounded,
-        tintColor: dudeColors.peach,
-        onTap: onOpenTasks,
-      ),
-      _MoreMenuItem(
-        title: 'Idea Vault',
-        subtitle: 'Capture sparks and organize creative thoughts',
-        icon: Icons.lightbulb_outline_rounded,
-        tintColor: dudeColors.lavender,
-        onTap: onOpenIdeaVault,
-      ),
-      _MoreMenuItem(
-        title: 'MoodSpace',
-        subtitle: 'Daily check-ins and gentle wellbeing notes',
-        icon: Icons.spa_outlined,
-        tintColor: dudeColors.mint,
-        onTap: onOpenMoodSpace,
-      ),
-      _MoreMenuItem(
-        title: 'Settings',
-        subtitle: 'Appearance, preferences, and app info',
-        icon: Icons.settings_outlined,
-        tintColor: dudeColors.skyBlue,
-        onTap: onOpenSettings,
-      ),
-    ];
+    final tasks = ref.watch(allTasksProvider).asData?.value ?? const [];
+    final pending = tasks.where((t) => !t.isCompleted).length;
+    final ideas = ref.watch(allIdeasProvider).asData?.value.length ?? 0;
 
     return DudeGradientBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: const Text('More')),
-        body: SafeArea(
-          top: false,
-          bottom: false,
-          child: ListView(
-            padding: AppSpacing.screenPadding,
-            children: [
-              const DudeSectionHeader(title: 'Explore Dude'),
-              const SizedBox(height: AppSpacing.sm),
-              for (var i = 0; i < items.length; i++) ...[
-                _MoreMenuCard(item: items[i], theme: theme),
-                if (i < items.length - 1) const SizedBox(height: AppSpacing.sm),
-              ],
-              const SizedBox(height: AppSpacing.lg),
-            ],
-          ),
+        body: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            const DudeFeatureHeader(
+              title: 'Explore Dude',
+              subtitle: 'Everything else, one tap away.',
+              accent: DudeAccents.violet,
+              motif: DudeMotif.dots,
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: 316,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: DudeEntrance(
+                            child: _Tile(
+                              title: 'MoodSpace',
+                              subtitle: 'Check in, get a lift',
+                              accent: DudeAccents.green,
+                              onTap: onOpenMoodSpace,
+                              art: const Center(
+                                child: DudeMascot(
+                                  look: MascotLook.delighted,
+                                  size: 134,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: DudeEntrance(
+                                  index: 1,
+                                  child: _Tile(
+                                    title: 'Tasks',
+                                    subtitle: pending == 0
+                                        ? 'Nothing pending'
+                                        : '$pending pending',
+                                    accent: DudeAccents.pink,
+                                    onTap: onOpenTasks,
+                                    art: const _IconArt(
+                                      icon: Icons.task_alt_rounded,
+                                      accent: DudeAccents.pink,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Expanded(
+                                child: DudeEntrance(
+                                  index: 2,
+                                  child: _Tile(
+                                    title: 'Idea Vault',
+                                    subtitle: ideas == 0
+                                        ? 'Save a spark'
+                                        : '$ideas saved',
+                                    accent: DudeAccents.sun,
+                                    onTap: onOpenIdeaVault,
+                                    art: const _IconArt(
+                                      icon: Icons.lightbulb_rounded,
+                                      accent: DudeAccents.sun,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  DudeEntrance(
+                    index: 3,
+                    child: DudeCard(
+                      onTap: onOpenSettings,
+                      backgroundColor: DudeAccents.slate.color,
+                      padding: const EdgeInsets.all(18),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.tune_rounded,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Settings',
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                Text(
+                                  'Alerts, attendance target, backup',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: Colors.white.withValues(alpha: 0.8),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(
+                            Icons.arrow_forward_rounded,
+                            color: Colors.white,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.lock_rounded,
+                        size: 15,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Everything stays on your device.',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _MoreMenuItem {
-  const _MoreMenuItem({
+class _Tile extends StatelessWidget {
+  const _Tile({
     required this.title,
     required this.subtitle,
-    required this.icon,
-    required this.tintColor,
+    required this.accent,
+    required this.art,
     required this.onTap,
   });
 
   final String title;
   final String subtitle;
-  final IconData icon;
-  final Color tintColor;
+  final DudeAccent accent;
+  final Widget art;
   final VoidCallback onTap;
-}
-
-class _MoreMenuCard extends StatelessWidget {
-  const _MoreMenuCard({required this.item, required this.theme});
-
-  final _MoreMenuItem item;
-  final ThemeData theme;
 
   @override
   Widget build(BuildContext context) {
-    final dudeColors = DudeColors.of(context);
-    final badgeBackground = theme.brightness == Brightness.light
-        ? item.tintColor
-        : item.tintColor.withValues(alpha: 0.2);
-
+    final theme = Theme.of(context);
     return DudeCard(
-      onTap: item.onTap,
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: badgeBackground,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusButton),
+      onTap: onTap,
+      backgroundColor: accent.color,
+      padding: EdgeInsets.zero,
+      child: ClipRRect(
+        borderRadius: AppSpacing.cardBorderRadius,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(bottom: 48, child: art),
+            Positioned(
+              left: 16,
+              right: 12,
+              bottom: 14,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      title,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: accent.ink,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: accent.ink.withValues(alpha: 0.85),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: Icon(
-              item.icon,
-              color: theme.colorScheme.primary,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  style: theme.textTheme.titleMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  item.subtitle,
-                  style: theme.textTheme.bodySmall,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Icon(
-            Icons.chevron_right_rounded,
-            color: dudeColors.secondaryText,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+}
+
+/// Oversized, cropped icon used as tile artwork.
+class _IconArt extends StatelessWidget {
+  const _IconArt({required this.icon, required this.accent});
+
+  final IconData icon;
+  final DudeAccent accent;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Positioned(
+        right: -18,
+        top: -16,
+        child: Transform.rotate(
+          angle: 0.2,
+          child: Icon(
+            icon,
+            size: 112,
+            color: Colors.white.withValues(alpha: 0.55),
+          ),
+        ),
+      ),
+    ],
+  );
 }

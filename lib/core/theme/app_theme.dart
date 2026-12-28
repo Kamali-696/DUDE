@@ -127,6 +127,55 @@ abstract final class AppTheme {
           textStyle: textTheme.labelLarge,
         ),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 46),
+          padding: AppSpacing.buttonPadding,
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppSpacing.buttonBorderRadius,
+          ),
+          textStyle: textTheme.labelLarge,
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: primaryText,
+        foregroundColor: background,
+        elevation: 3,
+        highlightElevation: 1,
+        shape: const StadiumBorder(),
+        extendedTextStyle: textTheme.labelLarge,
+      ),
+      chipTheme: ChipThemeData(
+        showCheckmark: false,
+        side: BorderSide.none,
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        color: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? primaryText
+              : Color.alphaBlend(primaryText.withValues(alpha: 0.07), surface),
+        ),
+        labelStyle: textTheme.labelLarge?.copyWith(
+          fontSize: 13.5,
+          color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? background
+                : primaryText,
+          ),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: textTheme.headlineMedium,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(32)),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        titleTextStyle: textTheme.titleSmall,
+        subtitleTextStyle: textTheme.bodySmall,
+      ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: primary,
@@ -192,29 +241,6 @@ abstract final class AppTheme {
         space: AppSpacing.lg,
       ),
       iconTheme: IconThemeData(color: primaryText, size: 22),
-      navigationBarTheme: NavigationBarThemeData(
-        height: 76,
-        backgroundColor: surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        indicatorColor: brightness == Brightness.light
-            ? dudeColors.lavender
-            : dudeColors.lavender.withValues(alpha: 0.22),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          final isSelected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            size: 24,
-            color: isSelected ? primary : secondaryText,
-          );
-        }),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final isSelected = states.contains(WidgetState.selected);
-          return textTheme.labelMedium?.copyWith(
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? primary : secondaryText,
-          );
-        }),
-      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: primaryText,

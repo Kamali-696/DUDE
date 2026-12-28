@@ -3,16 +3,28 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/database/database_constants.dart';
+import '../../core/theme/app_accents.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/widgets/dude_bits.dart';
 import '../../core/widgets/dude_card.dart';
 import '../../core/widgets/dude_empty_state.dart';
+import '../../core/widgets/dude_feature_header.dart';
 import '../../core/widgets/dude_gradient_background.dart';
+import '../../core/widgets/dude_mascot.dart';
 import '../../core/widgets/dude_section_header.dart';
 import '../schedule/data/schedule_repository.dart';
 import '../schedule/providers/schedule_providers.dart';
+import 'data/attendance_insight.dart';
 import 'data/attendance_repository.dart';
 import 'providers/attendance_providers.dart';
+
+/// Marking options shared by Today and Attendance.
+const attendanceChipOptions = [
+  (AttendanceStatus.present, 'Present', DudeAccents.green),
+  (AttendanceStatus.absent, 'Absent', DudeAccents.coral),
+  (AttendanceStatus.cancelled, 'Cancelled', DudeAccents.slate),
+];
 
 /// Attendance Tracking screen (Phase 5).
 ///
@@ -53,87 +65,40 @@ class AttendanceScreen extends ConsumerWidget {
     return DudeGradientBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: const Text('Attendance')),
-        body: SafeArea(
-          top: false,
-          bottom: false,
-          child: ListView(
-            padding: AppSpacing.screenPadding,
-            children: [
-              // Overall Attendance Summary Card
-              statsAsync.when(
-                loading: () => const DudeCard(
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-                error: (error, _) => DudeCard(
-                  child: Text(
-                    error.toString(),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
-                  ),
-                ),
-                data: (stats) => _OverallAttendanceCard(stats: stats),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-
-              // Date Switcher
-              DudeCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Previous day',
-                      icon: const Icon(Icons.chevron_left_rounded),
-                      onPressed: () => ref
-                          .read(selectedAttendanceDateProvider.notifier)
-                          .select(
-                            selectedDate.subtract(const Duration(days: 1)),
-                          ),
-                    ),
-                    Expanded(
-                      child: InkWell(
-                        onTap: () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: selectedDate,
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2035),
-                          );
-                          if (picked != null) {
-                            ref
-                                .read(selectedAttendanceDateProvider.notifier)
-                                .select(picked);
-                          }
-                        },
-                        child: Column(
-                          children: [
-                            Text(
-                              ScheduleRepository.toIsoDate(selectedDate),
-                              style: theme.textTheme.titleSmall,
-                            ),
-                            Text(
-                              'Tap to pick a date',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ],
+        body: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            DudeFeatureHeader(
+              title: 'Attendance',
+              accent: DudeAccents.green,
+              motif: DudeMotif.rings,
+              child:
+                  // Overall Attendance Summary Card
+                  statsAsync.when(
+                    loading: () => const SizedBox(height: 112),
+                    error: (error, _) => DudeCard(
+                      child: Text(
+                        error.toString(),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.error,
                         ),
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Next day',
-                      icon: const Icon(Icons.chevron_right_rounded),
-                      onPressed: () => ref
-                          .read(selectedAttendanceDateProvider.notifier)
-                          .select(selectedDate.add(const Duration(days: 1))),
-                    ),
-                  ],
-                ),
+                    data: (stats) => _OverallSummary(stats: stats),
+                  ),
+            ),
+            const SizedBox(height: 16),
+            // Separate list children, so off-screen sections build lazily.
+            for (final section in <Widget>[
+              // Date Switcher
+              DudeDateSwitcher(
+                date: selectedDate,
+                caption: 'Tap to pick a date',
+                onChanged: ref
+                    .read(selectedAttendanceDateProvider.notifier)
+                    .select,
               ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.md),
 
               // Daily Effective Schedule & Marking
               const DudeSectionHeader(title: 'Daily Classes'),
@@ -157,9 +122,8 @@ class AttendanceScreen extends ConsumerWidget {
                       padding: EdgeInsets.zero,
                       child: DudeEmptyState(
                         icon: Icons.fact_check_rounded,
-                        badgeColor: theme.brightness == Brightness.light
-                            ? dudeColors.mint
-                            : dudeColors.mint.withValues(alpha: 0.2),
+                        look: MascotLook.relaxed,
+                        badgeColor: DudeAccents.green.soft(context),
                         title: 'No classes scheduled',
                         description:
                             'Add recurring periods or extra classes in '
@@ -230,82 +194,87 @@ class AttendanceScreen extends ConsumerWidget {
                   );
                 },
               ),
-              const SizedBox(height: AppSpacing.xl),
-            ],
-          ),
+              const SizedBox(height: AppSpacing.md),
+            ])
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: section,
+              ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _OverallAttendanceCard extends StatelessWidget {
-  const _OverallAttendanceCard({required this.stats});
+class _OverallSummary extends StatelessWidget {
+  const _OverallSummary({required this.stats});
 
   final OverallAttendanceStats stats;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dudeColors = DudeColors.of(context);
-    final pct = stats.overall.percentage;
-    final pctText = pct == null ? '—' : '${pct.toStringAsFixed(1)}%';
-    final progress = pct == null ? 0.0 : (pct / 100).clamp(0.0, 1.0);
+    const ink = Color(0xFF00281C);
+    final overall = stats.overall;
+    final pct = overall.percentage;
 
-    return DudeCard(
-      gradient: dudeColors.cardGradient,
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Overall Attendance',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: dudeColors.secondaryText,
-                  ),
-                ),
-              ),
-              Text(pctText, style: theme.textTheme.headlineMedium),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 8,
-              backgroundColor: theme.colorScheme.surface.withValues(alpha: 0.6),
-              valueColor: AlwaysStoppedAnimation<Color>(
-                stats.meetsThreshold == false
-                    ? theme.colorScheme.error
-                    : theme.colorScheme.primary,
-              ),
+    return Row(
+      children: [
+        DudeRing(
+          size: 116,
+          stroke: 14,
+          value: (pct ?? 0) / 100,
+          target: stats.defaultThreshold / 100,
+          color: ink,
+          track: ink.withValues(alpha: 0.15),
+          child: Text(
+            pct == null ? '—' : '${pct.toStringAsFixed(1)}%',
+            style: theme.textTheme.headlineMedium?.copyWith(
+              color: ink,
+              fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.md,
-            runSpacing: AppSpacing.xxs,
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Present: ${stats.overall.present}',
-                style: theme.textTheme.bodySmall,
+                'Overall Attendance',
+                style: theme.textTheme.labelLarge?.copyWith(color: ink),
               ),
+              const SizedBox(height: 4),
               Text(
-                'Absent: ${stats.overall.absent}',
-                style: theme.textTheme.bodySmall,
+                AttendanceInsight.message(
+                  present: overall.present,
+                  absent: overall.absent,
+                  threshold: stats.defaultThreshold,
+                ),
+                style: theme.textTheme.titleMedium?.copyWith(color: ink),
               ),
-              Text(
-                'Cancelled: ${stats.overall.cancelled}',
-                style: theme.textTheme.bodySmall,
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final label in [
+                    'Present: ${overall.present}',
+                    'Absent: ${overall.absent}',
+                    'Cancelled: ${overall.cancelled}',
+                  ])
+                    DudeTag(
+                      label: label,
+                      background: ink.withValues(alpha: 0.12),
+                      foreground: ink,
+                    ),
+                ],
               ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -326,37 +295,38 @@ class _SessionAttendanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dudeColors = DudeColors.of(context);
-    final isLight = theme.brightness == Brightness.light;
-
-    final statusLabel = switch (currentStatus) {
-      AttendanceStatus.present => 'Present',
-      AttendanceStatus.absent => 'Absent',
-      AttendanceStatus.cancelled => 'Cancelled',
-      _ => 'Pending',
+    final accent = DudeAccents.forId(session.subjectId);
+    final source = switch (session.sourceType) {
+      'regular' => null,
+      TimetableExceptionType.substitute => 'Substitute',
+      TimetableExceptionType.rescheduled => 'Rescheduled',
+      TimetableExceptionType.extra => 'Extra',
+      _ => session.sourceType,
     };
 
     return DudeCard(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
+              _SubjectBlock(name: subject?.name ?? '?', accent: accent),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       subject?.name ?? 'Subject #${session.subjectId}',
-                      style: theme.textTheme.titleSmall,
+                      style: theme.textTheme.titleMedium,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: AppSpacing.xxs),
                     Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xxs,
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           '${ScheduleRepository.formatMinutes(session.startTimeMinutes)} '
@@ -364,68 +334,67 @@ class _SessionAttendanceCard extends StatelessWidget {
                           style: theme.textTheme.bodySmall,
                         ),
                         if (session.isLab)
-                          _SmallBadge(
+                          DudeTag.soft(
+                            context,
                             label: 'Lab · 1 unit',
-                            color: isLight
-                                ? dudeColors.mint
-                                : dudeColors.mint.withValues(alpha: 0.2),
+                            accent: DudeAccents.violet,
                           ),
-                        if (session.sourceType != 'regular')
-                          _SmallBadge(
-                            label: _sourceLabel(session.sourceType),
-                            color: isLight
-                                ? dudeColors.skyBlue
-                                : dudeColors.skyBlue.withValues(alpha: 0.2),
+                        if (source != null)
+                          DudeTag.soft(
+                            context,
+                            label: source,
+                            accent: DudeAccents.sun,
                           ),
                       ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.xs),
-              _SmallBadge(
-                label: statusLabel,
-                color: isLight
-                    ? dudeColors.lavender
-                    : dudeColors.lavender.withValues(alpha: 0.2),
-              ),
+              // Once marked, the selected chip below already says it.
+              if (currentStatus == AttendanceStatus.pending)
+                DudeTag.soft(
+                  context,
+                  label: 'Pending',
+                  accent: DudeAccents.sun,
+                ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: [
-              ChoiceChip(
-                label: const Text('Present'),
-                selected: currentStatus == AttendanceStatus.present,
-                onSelected: (_) => onSelectStatus(AttendanceStatus.present),
-              ),
-              ChoiceChip(
-                label: const Text('Absent'),
-                selected: currentStatus == AttendanceStatus.absent,
-                onSelected: (_) => onSelectStatus(AttendanceStatus.absent),
-              ),
-              ChoiceChip(
-                label: const Text('Cancelled'),
-                selected: currentStatus == AttendanceStatus.cancelled,
-                onSelected: (_) => onSelectStatus(AttendanceStatus.cancelled),
-              ),
-            ],
+          const SizedBox(height: 10),
+          DudeAttendanceChips(
+            options: attendanceChipOptions,
+            selected: currentStatus,
+            onSelected: onSelectStatus,
           ),
         ],
       ),
     );
   }
+}
 
-  String _sourceLabel(String sourceType) {
-    return switch (sourceType) {
-      TimetableExceptionType.substitute => 'Substitute',
-      TimetableExceptionType.rescheduled => 'Rescheduled',
-      TimetableExceptionType.extra => 'Extra',
-      _ => sourceType,
-    };
-  }
+/// Rounded square with the subject's initials in its own colour.
+class _SubjectBlock extends StatelessWidget {
+  const _SubjectBlock({required this.name, required this.accent});
+
+  final String name;
+  final DudeAccent accent;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      width: 44,
+      height: 44,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: accent.color,
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Text(
+        name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase(),
+        style: Theme.of(context).textTheme.headlineSmall
+            ?.copyWith(color: accent.ink, fontWeight: FontWeight.w800),
+      ),
+    ),
+  );
 }
 
 class _SubjectStatsCard extends StatelessWidget {
@@ -436,100 +405,77 @@ class _SubjectStatsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dudeColors = DudeColors.of(context);
     final pct = item.percentage;
-    final pctLabel = pct == null ? '—' : '${pct.toStringAsFixed(1)}%';
-    final meets = item.meetsThreshold;
-    final barColor = meets == false ? dudeColors.peach : dudeColors.mint;
-    final trackColor = theme.brightness == Brightness.light
-        ? dudeColors.border.withValues(alpha: 0.65)
-        : dudeColors.border;
+    final below = item.meetsThreshold == false;
+    final accent = DudeAccents.forId(item.subject.id);
+    final barColor = below ? DudeAccents.coral.color : accent.color;
+    final code = item.subject.code;
 
     return DudeCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.subject.name,
-                      style: theme.textTheme.titleSmall,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      [
-                        if (item.subject.code != null &&
-                            item.subject.code!.isNotEmpty)
-                          item.subject.code!,
-                        'Target ${item.effectiveThreshold.toStringAsFixed(0)}%',
-                        if (item.subject.isArchived) 'Archived',
-                      ].join(' · '),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ],
-                ),
+          DudeRing(
+            size: 72,
+            stroke: 9,
+            value: (pct ?? 0) / 100,
+            target: item.effectiveThreshold / 100,
+            color: barColor,
+            track: (below ? DudeAccents.coral : accent).soft(context),
+            child: Text(
+              pct == null ? '—' : '${pct.toStringAsFixed(1)}%',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                pctLabel,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: meets == false
-                      ? theme.colorScheme.error
-                      : theme.colorScheme.primary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-            child: LinearProgressIndicator(
-              value: pct == null ? 0.0 : (pct / 100).clamp(0.0, 1.0),
-              minHeight: 8,
-              backgroundColor: trackColor,
-              valueColor: AlwaysStoppedAnimation<Color>(barColor),
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'P: ${item.summary.present}  ·  A: ${item.summary.absent}  ·  '
-            'C: ${item.summary.cancelled}',
-            style: theme.textTheme.bodySmall,
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.subject.name,
+                  style: theme.textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  AttendanceInsight.message(
+                    present: item.summary.present,
+                    absent: item.summary.absent,
+                    threshold: item.effectiveThreshold,
+                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: below ? theme.colorScheme.error : null,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    if (code != null && code.isNotEmpty)
+                      DudeTag.soft(context, label: code, accent: accent),
+                    DudeTag.soft(
+                      context,
+                      label:
+                          '${item.summary.present}/'
+                          '${item.summary.present + item.summary.absent} attended',
+                      accent: DudeAccents.slate,
+                    ),
+                    if (item.subject.isArchived)
+                      DudeTag.soft(
+                        context,
+                        label: 'Archived',
+                        accent: DudeAccents.slate,
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SmallBadge extends StatelessWidget {
-  const _SmallBadge({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: 2,
-      ),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-      ),
-      child: Text(
-        label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.onSurface,
-        ),
       ),
     );
   }

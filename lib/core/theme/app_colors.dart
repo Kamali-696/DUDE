@@ -1,52 +1,52 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Centralized color tokens for Dude's Pastel Minimalist design system.
+/// Centralized color tokens for Dude's design system.
 ///
 /// Keeping raw colors here ensures the whole app shares one source of truth
 /// instead of scattering hard-coded hex values across widgets.
 abstract final class AppColors {
   // Light theme palette
-  static const Color lightBackground = Color(0xFFF4F1FA);
+  static const Color lightBackground = Color(0xFFF5F4FB);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightLavender = Color(0xFFE8E1F5);
-  static const Color lightMint = Color(0xFFDDECE5);
-  static const Color lightSkyBlue = Color(0xFFDFEAF7);
-  static const Color lightPeach = Color(0xFFF8E8D8);
-  static const Color lightTextPrimary = Color(0xFF26334A);
-  static const Color lightAccent = Color(0xFF7556A6);
+  static const Color lightLavender = Color(0xFFE9E2FF);
+  static const Color lightMint = Color(0xFFCDF5E6);
+  static const Color lightSkyBlue = Color(0xFFDFE6FF);
+  static const Color lightPeach = Color(0xFFFFE0D8);
+  static const Color lightTextPrimary = Color(0xFF1C1A36);
+  static const Color lightAccent = Color(0xFF4B37C8);
 
   // Light supporting neutrals & semantics
-  static const Color lightTextSecondary = Color(0xFF5C677D);
-  static const Color lightBorder = Color(0xFFE3DDF0);
+  static const Color lightTextSecondary = Color(0xFF5F5D78);
+  static const Color lightBorder = Color(0xFFE2E0EE);
   static const Color lightOnAccent = Color(0xFFFFFFFF);
-  static const Color lightError = Color(0xFFB5485B);
+  static const Color lightError = Color(0xFFC22F4A);
   static const Color lightOnError = Color(0xFFFFFFFF);
 
   // Dark theme palette
-  static const Color darkBackground = Color(0xFF171923);
-  static const Color darkSurface = Color(0xFF242735);
-  static const Color darkLavender = Color(0xFFB9A6DD);
-  static const Color darkMint = Color(0xFF9CCBB3);
-  static const Color darkSkyBlue = Color(0xFFA9C5E8);
-  static const Color darkPeach = Color(0xFFE8B995);
+  static const Color darkBackground = Color(0xFF12112A);
+  static const Color darkSurface = Color(0xFF1F1E3D);
+  static const Color darkLavender = Color(0xFFB8A9FF);
+  static const Color darkMint = Color(0xFF6FE3BE);
+  static const Color darkSkyBlue = Color(0xFF9DB1FF);
+  static const Color darkPeach = Color(0xFFFFA38C);
   static const Color darkTextPrimary = Color(0xFFF1F2F7);
-  static const Color darkAccent = Color(0xFFB9A6DD);
+  static const Color darkAccent = Color(0xFFB8A9FF);
 
   // Dark supporting neutrals & semantics
-  static const Color darkTextSecondary = Color(0xFFB2B8C9);
-  static const Color darkBorder = Color(0xFF34394D);
-  static const Color darkOnAccent = Color(0xFF171923);
+  static const Color darkTextSecondary = Color(0xFFB4B2CF);
+  static const Color darkBorder = Color(0xFF35335C);
+  static const Color darkOnAccent = Color(0xFF17142F);
   static const Color darkError = Color(0xFFF299A7);
-  static const Color darkOnError = Color(0xFF171923);
+  static const Color darkOnError = Color(0xFF17142F);
 
   /// Soft light-mode background gradient (lavender → sky blue → mint).
   static const LinearGradient lightBackgroundGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [
-      Color(0xFFF4F1FA),
-      Color(0xFFEDF1FA),
-      Color(0xFFEBF4F0),
+      Color(0xFFF7F5FC),
+      Color(0xFFF3F4FC),
+      Color(0xFFF1F3FB),
     ],
   );
 
@@ -55,9 +55,9 @@ abstract final class AppColors {
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [
-      Color(0xFF171923),
-      Color(0xFF1D2030),
-      Color(0xFF1A2229),
+      Color(0xFF141330),
+      Color(0xFF12112A),
+      Color(0xFF100F26),
     ],
   );
 

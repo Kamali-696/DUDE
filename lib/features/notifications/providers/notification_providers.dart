@@ -104,6 +104,19 @@ final personalRemindersProvider =
 /// settings, today's effective timetable/exceptions, tasks, attendance, or
 /// personal reminders change — always rebuilding the morning briefing fresh.
 final notificationSyncProvider = Provider<void>((ref) {
+  // Deleted tasks no longer appear in the sync below, so their pending
+  // reminders have to be cancelled explicitly.
+  ref.listen(allTasksProvider, (previous, next) {
+    final before = previous?.asData?.value;
+    final after = next.asData?.value;
+    if (before == null || after == null) return;
+    final remaining = {for (final t in after) t.id};
+    final scheduler = ref.read(notificationSchedulerProvider);
+    for (final task in before) {
+      if (!remaining.contains(task.id)) scheduler.cancelTaskReminder(task.id);
+    }
+  });
+
   final settings = ref.watch(appSettingsProvider).asData?.value;
   final sessions = ref.watch(todayEffectiveScheduleProvider).asData?.value;
   final subjects = ref.watch(allSubjectsProvider).asData?.value;

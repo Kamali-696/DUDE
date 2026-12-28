@@ -2,11 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import 'dude_mascot.dart';
 
 /// Friendly placeholder shown when a list or section has no content yet.
 ///
-/// Pairs a soft pastel icon badge (or custom [illustration]) with a clear
-/// [title], short [description], and optional follow-up [action].
+/// Dude holds up an [icon] badge (or a custom [illustration] is shown) above a
+/// clear [title], short [description], and optional follow-up [action].
 class DudeEmptyState extends StatelessWidget {
   const DudeEmptyState({
     super.key,
@@ -15,6 +16,7 @@ class DudeEmptyState extends StatelessWidget {
     this.icon = Icons.inbox_rounded,
     this.illustration,
     this.badgeColor,
+    this.look = MascotLook.cheerful,
     this.action,
   });
 
@@ -23,6 +25,7 @@ class DudeEmptyState extends StatelessWidget {
   final IconData icon;
   final Widget? illustration;
   final Color? badgeColor;
+  final MascotLook look;
   final Widget? action;
 
   @override
@@ -33,7 +36,7 @@ class DudeEmptyState extends StatelessWidget {
         badgeColor ??
         (theme.brightness == Brightness.light
             ? dudeColors.lavender
-            : dudeColors.lavender.withValues(alpha: 0.2));
+            : theme.colorScheme.primaryContainer);
 
     return Center(
       child: Padding(
@@ -45,24 +48,41 @@ class DudeEmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             illustration ??
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: effectiveBadgeColor,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 30,
-                    color: theme.colorScheme.primary,
-                  ),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    DudeMascot(look: look, size: 116),
+                    Positioned(
+                      right: -14,
+                      bottom: 4,
+                      child: Transform.rotate(
+                        angle: 0.12,
+                        child: Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: effectiveBadgeColor,
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(
+                              color: theme.colorScheme.surface,
+                              width: 3,
+                            ),
+                          ),
+                          child: Icon(
+                            icon,
+                            size: 22,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
             const SizedBox(height: AppSpacing.md),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium,
+              style: theme.textTheme.headlineSmall,
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(

@@ -178,7 +178,7 @@ void main() {
         expect(find.text(heading), findsOneWidget);
 
         await tester.tap(find.byTooltip('Back'));
-        await _settle(tester);
+        await tester.pumpAndSettle();
 
         expect(find.text('Explore Dude'), findsOneWidget);
       }
