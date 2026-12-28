@@ -3,11 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/database/database_constants.dart';
+import '../../core/theme/app_accents.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/utils/friendly_dates.dart';
+import '../../core/widgets/dude_bits.dart';
 import '../../core/widgets/dude_button.dart';
 import '../../core/widgets/dude_card.dart';
 import '../../core/widgets/dude_empty_state.dart';
+import '../../core/widgets/dude_feature_header.dart';
 import '../../core/widgets/dude_gradient_background.dart';
 import '../../core/widgets/dude_section_header.dart';
 import 'data/schedule_repository.dart';
@@ -132,43 +136,43 @@ class ScheduleScreen extends ConsumerWidget {
     return DudeGradientBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          title: const Text('Schedule'),
-          actions: [
-            TextButton.icon(
-              onPressed: onOpenSubjects,
-              icon: const Icon(Icons.menu_book_outlined, size: 18),
-              label: const Text('Subjects'),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-          ],
-        ),
-        body: SafeArea(
-          top: false,
-          bottom: false,
-          child: ListView(
-            padding: AppSpacing.screenPadding,
-            children: [
-              // Weekday switcher
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final (dayNum, label) in _weekdayChips) ...[
-                      ChoiceChip(
-                        label: Text(label),
+        body: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            DudeFeatureHeader(
+              title: 'Schedule',
+              accent: DudeAccents.blue,
+              motif: DudeMotif.blocks,
+              trailing: TextButton.icon(
+                onPressed: onOpenSubjects,
+                style: TextButton.styleFrom(
+                  foregroundColor: DudeAccents.blue.strong,
+                  backgroundColor: Colors.white,
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                ),
+                icon: const Icon(Icons.menu_book_rounded, size: 18),
+                label: const Text('Subjects'),
+              ),
+              child: Row(
+                children: [
+                  for (final (dayNum, label) in _weekdayChips)
+                    Expanded(
+                      child: _DayCell(
+                        label: label,
+                        isToday: DateTime.now().weekday == dayNum,
                         selected: selectedDay == dayNum,
-                        onSelected: (_) => ref
+                        onTap: () => ref
                             .read(selectedWeekdayProvider.notifier)
                             .select(dayNum),
                       ),
-                      if (dayNum < 7) const SizedBox(width: AppSpacing.xs),
-                    ],
-                  ],
-                ),
+                    ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.lg),
-
+            ),
+            const SizedBox(height: 16),
+            // Separate list children, so off-screen sections build lazily.
+            for (final section in <Widget>[
               // Recurring Weekly Timetable Section
               DudeSectionHeader(
                 title: 'Weekly Timetable',
@@ -199,9 +203,7 @@ class ScheduleScreen extends ConsumerWidget {
                       padding: EdgeInsets.zero,
                       child: DudeEmptyState(
                         icon: Icons.calendar_today_rounded,
-                        badgeColor: theme.brightness == Brightness.light
-                            ? dudeColors.skyBlue
-                            : dudeColors.skyBlue.withValues(alpha: 0.2),
+                        badgeColor: DudeAccents.blue.soft(context),
                         title: activeSubjects.isEmpty
                             ? 'Start by adding subjects'
                             : 'No periods scheduled',
@@ -230,20 +232,28 @@ class ScheduleScreen extends ConsumerWidget {
                   return Column(
                     children: [
                       for (var i = 0; i < entries.length; i++) ...[
-                        _PeriodCard(
-                          entry: entries[i],
-                          subject: subjectMap[entries[i].subjectId],
-                          onEdit: () => _openPeriodDialog(
-                            context,
-                            selectedDay: selectedDay,
-                            activeSubjects: activeSubjects,
-                            existing: entries[i],
+                        DudeEntrance(
+                          key: ValueKey(entries[i].id),
+                          index: i,
+                          child: _PeriodCard(
+                            entry: entries[i],
+                            subject: subjectMap[entries[i].subjectId],
+                            onEdit: () => _openPeriodDialog(
+                              context,
+                              selectedDay: selectedDay,
+                              activeSubjects: activeSubjects,
+                              existing: entries[i],
+                            ),
+                            onDelete: () =>
+                                _deletePeriod(context, ref, entries[i]),
                           ),
-                          onDelete: () =>
-                              _deletePeriod(context, ref, entries[i]),
                         ),
                         if (i < entries.length - 1)
-                          const SizedBox(height: AppSpacing.xs),
+                          _GapRow(
+                            minutes:
+                                entries[i + 1].startTimeMinutes -
+                                entries[i].endTimeMinutes,
+                          ),
                       ],
                     ],
                   );
@@ -263,60 +273,12 @@ class ScheduleScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
-              DudeCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Previous day',
-                      icon: const Icon(Icons.chevron_left_rounded),
-                      onPressed: () => ref
-                          .read(selectedExceptionDateProvider.notifier)
-                          .select(
-                            selectedDate.subtract(const Duration(days: 1)),
-                          ),
-                    ),
-                    Expanded(
-                      child: InkWell(
-                        onTap: () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: selectedDate,
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2035),
-                          );
-                          if (picked != null) {
-                            ref
-                                .read(selectedExceptionDateProvider.notifier)
-                                .select(picked);
-                          }
-                        },
-                        child: Column(
-                          children: [
-                            Text(
-                              ScheduleRepository.toIsoDate(selectedDate),
-                              style: theme.textTheme.titleSmall,
-                            ),
-                            Text(
-                              'Overrides only this date',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Next day',
-                      icon: const Icon(Icons.chevron_right_rounded),
-                      onPressed: () => ref
-                          .read(selectedExceptionDateProvider.notifier)
-                          .select(selectedDate.add(const Duration(days: 1))),
-                    ),
-                  ],
-                ),
+              DudeDateSwitcher(
+                date: selectedDate,
+                caption: 'Changes only this date',
+                onChanged: ref
+                    .read(selectedExceptionDateProvider.notifier)
+                    .select,
               ),
               const SizedBox(height: AppSpacing.sm),
               exceptionsAsync.when(
@@ -332,7 +294,7 @@ class ScheduleScreen extends ConsumerWidget {
                     return DudeCard(
                       child: Text(
                         'No extra, substitute, rescheduled, or cancelled '
-                        'classes on ${ScheduleRepository.toIsoDate(selectedDate)}.',
+                        'classes on ${FriendlyDates.short(selectedDate)}.',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: dudeColors.secondaryText,
                         ),
@@ -381,10 +343,114 @@ class ScheduleScreen extends ConsumerWidget {
                   );
                 },
               ),
-              const SizedBox(height: AppSpacing.xl),
-            ],
+              const SizedBox(height: AppSpacing.md),
+            ])
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: section,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DayCell extends StatelessWidget {
+  const _DayCell({
+    required this.label,
+    required this.isToday,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isToday;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? DudeAccents.blue.strong : Colors.white;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          height: 58,
+          decoration: BoxDecoration(
+            color: selected
+                ? Colors.white
+                : Colors.white.withValues(alpha: 0.13),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: color,
+                    fontSize: 13.5,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isToday
+                        ? (selected
+                              ? DudeAccents.coral.color
+                              : DudeAccents.sun.color)
+                        : Colors.transparent,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Breathing room between two periods, labelled when it is a real break.
+class _GapRow extends StatelessWidget {
+  const _GapRow({required this.minutes});
+
+  final int minutes;
+
+  @override
+  Widget build(BuildContext context) {
+    if (minutes < 15) return const SizedBox(height: 6);
+    final hours = minutes ~/ 60;
+    final rest = minutes % 60;
+    final label = [
+      if (hours > 0) '$hours h',
+      if (rest > 0) '$rest min',
+    ].join(' ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(72, 8, 0, 8),
+      child: Row(
+        children: [
+          Icon(
+            Icons.local_cafe_rounded,
+            size: 15,
+            color: DudeColors.of(context).secondaryText,
+          ),
+          const SizedBox(width: 6),
+          Text('$label free', style: Theme.of(context).textTheme.bodySmall),
+        ],
       ),
     );
   }
@@ -406,81 +472,102 @@ class _PeriodCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dudeColors = DudeColors.of(context);
-    final barColor = entry.isLab ? dudeColors.mint : dudeColors.lavender;
-    final tagColor = theme.brightness == Brightness.light
-        ? barColor
-        : barColor.withValues(alpha: 0.2);
+    final accent = DudeAccents.forId(entry.subjectId);
+    final ink = accent.ink;
+    final start = ScheduleRepository.formatMinutes(entry.startTimeMinutes)
+        .split(' ');
+    // Longer classes are visibly taller.
+    final minutes = entry.endTimeMinutes - entry.startTimeMinutes;
+    final minHeight = (minutes * 1.35).clamp(82.0, 170.0);
 
-    return DudeCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
+    return IntrinsicHeight(
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 4,
-            height: 44,
-            decoration: BoxDecoration(
-              color: barColor,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+          SizedBox(
+            width: 60,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.topLeft,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(start.first, style: theme.textTheme.titleLarge),
+                    Text(start.last, style: theme.textTheme.labelMedium),
+                  ],
+                ),
+              ),
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: 8),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  subject?.name ?? 'Subject #${entry.subjectId}',
-                  style: theme.textTheme.titleSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: AppSpacing.xxs),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xxs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+            child: DudeCard(
+              onTap: onEdit,
+              backgroundColor: accent.color,
+              padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: minHeight - 24),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '${ScheduleRepository.formatMinutes(entry.startTimeMinutes)} '
-                      '– ${ScheduleRepository.formatMinutes(entry.endTimeMinutes)}',
-                      style: theme.textTheme.bodySmall,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            subject?.name ?? 'Subject #${entry.subjectId}',
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              color: ink,
+                              fontWeight: FontWeight.w800,
+                              height: 1.15,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                'Until ${ScheduleRepository.formatMinutes(entry.endTimeMinutes)}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: ink,
+                                ),
+                              ),
+                              DudeTag(
+                                label: entry.isLab ? 'Lab · 1 unit' : 'Theory',
+                                background: ink.withValues(alpha: 0.15),
+                                foreground: ink,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xs,
-                        vertical: 2,
+                    IconButton(
+                      tooltip: 'Edit period',
+                      icon: Icon(Icons.edit_rounded, size: 19, color: ink),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onEdit,
+                    ),
+                    IconButton(
+                      tooltip: 'Delete period',
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 20,
+                        color: ink,
                       ),
-                      decoration: BoxDecoration(
-                        color: tagColor,
-                        borderRadius: BorderRadius.circular(
-                          AppSpacing.radiusSm,
-                        ),
-                      ),
-                      child: Text(
-                        entry.isLab ? 'Lab · 1 unit' : 'Theory',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onDelete,
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Edit period',
-            icon: const Icon(Icons.edit_outlined, size: 20),
-            onPressed: onEdit,
-          ),
-          IconButton(
-            tooltip: 'Delete period',
-            icon: const Icon(Icons.delete_outline_rounded, size: 20),
-            onPressed: onDelete,
           ),
         ],
       ),
@@ -504,14 +591,13 @@ class _ExceptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dudeColors = DudeColors.of(context);
 
     final (label, tint) = switch (exception.exceptionType) {
-      TimetableExceptionType.extra => ('Extra', dudeColors.mint),
-      TimetableExceptionType.substitute => ('Substitute', dudeColors.skyBlue),
-      TimetableExceptionType.rescheduled => ('Rescheduled', dudeColors.peach),
-      TimetableExceptionType.cancelled => ('Cancelled', dudeColors.lavender),
-      _ => (exception.exceptionType, dudeColors.lavender),
+      TimetableExceptionType.extra => ('Extra', DudeAccents.green),
+      TimetableExceptionType.substitute => ('Substitute', DudeAccents.sun),
+      TimetableExceptionType.rescheduled => ('Rescheduled', DudeAccents.violet),
+      TimetableExceptionType.cancelled => ('Cancelled', DudeAccents.coral),
+      _ => (exception.exceptionType, DudeAccents.slate),
     };
 
     final timeText =
@@ -527,24 +613,7 @@ class _ExceptionCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.xs,
-              vertical: AppSpacing.xxs,
-            ),
-            decoration: BoxDecoration(
-              color: theme.brightness == Brightness.light
-                  ? tint
-                  : tint.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-            ),
-            child: Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
-          ),
+          DudeTag.soft(context, label: label, accent: tint),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Column(

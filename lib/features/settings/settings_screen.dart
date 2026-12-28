@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_accents.dart';
+import '../../core/widgets/dude_feature_header.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/dude_card.dart';
 import '../../core/widgets/dude_empty_state.dart';
@@ -60,32 +62,31 @@ class SettingsScreen extends ConsumerWidget {
     return DudeGradientBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          title: const Text('Settings'),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_rounded),
-            tooltip: 'Back',
-            onPressed: onBack,
+        body: settingsAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => DudeEmptyState(
+            icon: Icons.error_outline_rounded,
+            title: 'Could not load settings',
+            description: error.toString(),
           ),
-        ),
-        body: SafeArea(
-          top: false,
-          child: settingsAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) => DudeEmptyState(
-              icon: Icons.error_outline_rounded,
-              title: 'Could not load settings',
-              description: error.toString(),
-            ),
-            data: (settings) {
-              final notifier = ref.read(appSettingsProvider.notifier);
-              final briefingEnabled =
-                  settings.notificationsEnabled &&
-                  settings.morningBriefingEnabled;
+          data: (settings) {
+            final notifier = ref.read(appSettingsProvider.notifier);
+            final briefingEnabled =
+                settings.notificationsEnabled &&
+                settings.morningBriefingEnabled;
 
-              return ListView(
-                padding: AppSpacing.screenPadding,
-                children: [
+            return ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                DudeFeatureHeader(
+                  title: 'Settings',
+                  accent: DudeAccents.slate,
+                  motif: DudeMotif.rings,
+                  onBack: onBack,
+                ),
+                const SizedBox(height: 16),
+                // Separate list children, so off-screen sections build lazily.
+                for (final section in <Widget>[
                   const DudeSectionHeader(title: 'Attendance'),
                   const SizedBox(height: AppSpacing.xs),
                   DudeCard(
@@ -96,6 +97,11 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     child: Row(
                       children: [
+                        const _IconTile(
+                          Icons.track_changes_rounded,
+                          DudeAccents.green,
+                        ),
+                        const SizedBox(width: AppSpacing.md),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,6 +144,10 @@ class SettingsScreen extends ConsumerWidget {
                       children: [
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
+                          secondary: const _IconTile(
+                            Icons.notifications_active_rounded,
+                            DudeAccents.coral,
+                          ),
                           title: const Text('Enable Notifications'),
                           subtitle: const Text(
                             'Controls briefings, tasks, and personal reminders',
@@ -155,6 +165,10 @@ class SettingsScreen extends ConsumerWidget {
                         const Divider(height: 1),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
+                          secondary: const _IconTile(
+                            Icons.wb_twilight_rounded,
+                            DudeAccents.sun,
+                          ),
                           title: const Text('Morning Briefing'),
                           subtitle: Text(
                             'Daily summary at '
@@ -169,7 +183,10 @@ class SettingsScreen extends ConsumerWidget {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           enabled: briefingEnabled,
-                          leading: const Icon(Icons.schedule_rounded),
+                          leading: const _IconTile(
+                            Icons.schedule_rounded,
+                            DudeAccents.slate,
+                          ),
                           title: const Text('Briefing Time'),
                           trailing: Text(
                             ScheduleRepository.formatMinutes(
@@ -201,6 +218,10 @@ class SettingsScreen extends ConsumerWidget {
                       children: [
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
+                          secondary: const _IconTile(
+                            Icons.calendar_today_rounded,
+                            DudeAccents.blue,
+                          ),
                           title: const Text("Today's Schedule"),
                           value: settings.briefingIncludeSchedule,
                           onChanged: briefingEnabled
@@ -210,6 +231,10 @@ class SettingsScreen extends ConsumerWidget {
                         const Divider(height: 1),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
+                          secondary: const _IconTile(
+                            Icons.task_alt_rounded,
+                            DudeAccents.pink,
+                          ),
                           title: const Text('Pending Tasks'),
                           value: settings.briefingIncludeTasks,
                           onChanged: briefingEnabled
@@ -219,6 +244,10 @@ class SettingsScreen extends ConsumerWidget {
                         const Divider(height: 1),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
+                          secondary: const _IconTile(
+                            Icons.donut_large_rounded,
+                            DudeAccents.green,
+                          ),
                           title: const Text('Attendance Summary'),
                           value: settings.briefingIncludeAttendance,
                           onChanged: briefingEnabled
@@ -228,6 +257,10 @@ class SettingsScreen extends ConsumerWidget {
                         const Divider(height: 1),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
+                          secondary: const _IconTile(
+                            Icons.auto_awesome_rounded,
+                            DudeAccents.violet,
+                          ),
                           title: const Text('Daily Motivation'),
                           value: settings.briefingIncludeMotivation,
                           onChanged: briefingEnabled
@@ -257,14 +290,37 @@ class SettingsScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.xs),
                   const _BackupRestoreSection(),
                   const SizedBox(height: AppSpacing.xl),
-                ],
-              );
-            },
-          ),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: section,
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
+}
+
+/// Coloured icon square leading a settings row.
+class _IconTile extends StatelessWidget {
+  const _IconTile(this.icon, this.accent);
+
+  final IconData icon;
+  final DudeAccent accent;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(
+      color: accent.color,
+      borderRadius: BorderRadius.circular(13),
+    ),
+    child: Icon(icon, size: 20, color: accent.ink),
+  );
 }
 
 class _ThresholdDialog extends ConsumerStatefulWidget {
@@ -339,9 +395,8 @@ class _PersonalRemindersSection extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return remindersAsync.when(
-      loading: () => const DudeCard(
-        child: Center(child: CircularProgressIndicator()),
-      ),
+      loading: () =>
+          const DudeCard(child: Center(child: CircularProgressIndicator())),
       error: (error, _) => DudeCard(
         child: Text(
           error.toString(),
@@ -386,7 +441,10 @@ class _PersonalRemindersSection extends ConsumerWidget {
                       ),
                       IconButton(
                         tooltip: 'Delete reminder',
-                        icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 20,
+                        ),
                         onPressed: () => ref
                             .read(personalRemindersProvider.notifier)
                             .deleteReminder(reminders[i].id),
@@ -549,9 +607,7 @@ class _BackupRestoreSectionState extends ConsumerState<_BackupRestoreSection> {
       await repo.restore(parsed);
       ref.invalidate(appSettingsProvider);
       ref.invalidate(personalRemindersProvider);
-      _showMessage(
-        'Backup restored (${parsed.summary.totalRecords} records).',
-      );
+      _showMessage('Backup restored (${parsed.summary.totalRecords} records).');
     } on BackupFormatException catch (error) {
       _showMessage(
         'Invalid backup: ${error.message} Existing data was preserved.',
@@ -574,7 +630,6 @@ class _BackupRestoreSectionState extends ConsumerState<_BackupRestoreSection> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final dudeColors = DudeColors.of(context);
 
     return DudeCard(
@@ -587,7 +642,10 @@ class _BackupRestoreSectionState extends ConsumerState<_BackupRestoreSection> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             enabled: !_isBusy,
-            leading: const Icon(Icons.upload_file_rounded),
+            leading: const _IconTile(
+              Icons.upload_file_rounded,
+              DudeAccents.blue,
+            ),
             title: const Text('Export Backup'),
             subtitle: const Text('Save a local JSON copy of all Dude data'),
             trailing: _isBusy
@@ -606,9 +664,9 @@ class _BackupRestoreSectionState extends ConsumerState<_BackupRestoreSection> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             enabled: !_isBusy,
-            leading: Icon(
+            leading: const _IconTile(
               Icons.download_rounded,
-              color: _isBusy ? null : theme.colorScheme.primary,
+              DudeAccents.violet,
             ),
             title: const Text('Restore Backup'),
             subtitle: const Text(

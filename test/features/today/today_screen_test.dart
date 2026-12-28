@@ -186,6 +186,7 @@ void main() {
 
       // New Note shortcut opens the shared Notes editor dialog
       await tester.scrollUntilVisible(find.text('New Note'), 250);
+      await _settle(tester); // Lay out at the new scroll offset.
       await tester.tap(find.text('New Note'));
       await _settle(tester);
       expect(find.byType(AlertDialog), findsOneWidget);

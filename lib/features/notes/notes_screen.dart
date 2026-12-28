@@ -1,10 +1,13 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/database/app_database.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_accents.dart';
+import '../../core/widgets/dude_bits.dart';
+import '../../core/widgets/dude_feature_header.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/dude_button.dart';
 import '../../core/widgets/dude_card.dart';
@@ -41,6 +44,8 @@ class NotesScreen extends ConsumerStatefulWidget {
 }
 
 class _NotesScreenState extends ConsumerState<NotesScreen> {
+  static const _notesPerBlock = 12;
+
   final _searchController = TextEditingController();
 
   @override
@@ -86,122 +91,149 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   Widget build(BuildContext context) {
     final notesAsync = ref.watch(filteredNotesProvider);
     final query = ref.watch(notesSearchQueryProvider);
-    final allSubjects = ref.watch(allSubjectsProvider).asData?.value ?? const [];
+    final allSubjects =
+        ref.watch(allSubjectsProvider).asData?.value ?? const [];
     final subjectMap = {for (final s in allSubjects) s.id: s.name};
-    final theme = Theme.of(context);
-    final dudeColors = DudeColors.of(context);
-
     return DudeGradientBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(title: const Text('Notes')),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _openEditor(),
           icon: const Icon(Icons.add_rounded),
           label: const Text('New Note'),
         ),
-        body: SafeArea(
-          top: false,
-          bottom: false,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.xs,
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                ),
-                child: DudeTextField(
-                  controller: _searchController,
-                  hint: 'Search notes...',
-                  prefixIcon: Icons.search_rounded,
-                  suffixIcon: query.isNotEmpty
-                      ? IconButton(
-                          tooltip: 'Clear search',
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          onPressed: () {
-                            _searchController.clear();
-                            ref.read(notesSearchQueryProvider.notifier).clear();
-                          },
-                        )
-                      : null,
-                  onChanged: (value) => ref
-                      .read(notesSearchQueryProvider.notifier)
-                      .update(value),
-                ),
+        body: Column(
+          children: [
+            DudeFeatureHeader(
+              title: 'Notes',
+              accent: DudeAccents.coral,
+              motif: DudeMotif.petals,
+              child: DudeTextField(
+                controller: _searchController,
+                hint: 'Search notes...',
+                prefixIcon: Icons.search_rounded,
+                suffixIcon: query.isNotEmpty
+                    ? IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          ref.read(notesSearchQueryProvider.notifier).clear();
+                        },
+                      )
+                    : null,
+                onChanged: (value) =>
+                    ref.read(notesSearchQueryProvider.notifier).update(value),
               ),
-              Expanded(
-                child: notesAsync.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (error, _) => DudeEmptyState(
-                    icon: Icons.error_outline_rounded,
-                    title: 'Could not load notes',
-                    description: error.toString(),
-                  ),
-                  data: (items) {
-                    if (items.isEmpty) {
-                      final isSearching = query.trim().isNotEmpty;
-                      return Padding(
-                        padding: AppSpacing.screenPadding,
-                        child: DudeCard(
-                          padding: EdgeInsets.zero,
-                          child: DudeEmptyState(
-                            icon: isSearching
-                                ? Icons.search_off_rounded
-                                : Icons.sticky_note_2_rounded,
-                            badgeColor: theme.brightness == Brightness.light
-                                ? dudeColors.peach
-                                : dudeColors.peach.withValues(alpha: 0.2),
-                            title: isSearching
-                                ? 'No matching notes'
-                                : 'No notes yet',
-                            description: isSearching
-                                ? 'Try a different keyword or clear the search.'
-                                : 'Capture quick thoughts, summaries, and up '
-                                      'to ${NotesRepository.maxImagesPerNote} '
-                                      'images per note.',
-                            action: isSearching
-                                ? null
-                                : DudeButton(
-                                    label: 'Create Note',
-                                    icon: Icons.add_rounded,
-                                    onPressed: () => _openEditor(),
-                                  ),
-                          ),
+            ),
+            Expanded(
+              child: notesAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, _) => DudeEmptyState(
+                  icon: Icons.error_outline_rounded,
+                  title: 'Could not load notes',
+                  description: error.toString(),
+                ),
+                data: (items) {
+                  if (items.isEmpty) {
+                    final isSearching = query.trim().isNotEmpty;
+                    return SingleChildScrollView(
+                      padding: AppSpacing.screenPadding,
+                      child: DudeCard(
+                        padding: EdgeInsets.zero,
+                        child: DudeEmptyState(
+                          icon: isSearching
+                              ? Icons.search_off_rounded
+                              : Icons.sticky_note_2_rounded,
+                          badgeColor: DudeAccents.coral.soft(context),
+                          title: isSearching
+                              ? 'No matching notes'
+                              : 'No notes yet',
+                          description: isSearching
+                              ? 'Try a different keyword or clear the search.'
+                              : 'Capture quick thoughts, summaries, and up '
+                                    'to ${NotesRepository.maxImagesPerNote} '
+                                    'images per note.',
+                          action: isSearching
+                              ? null
+                              : DudeButton(
+                                  label: 'Create Note',
+                                  icon: Icons.add_rounded,
+                                  onPressed: () => _openEditor(),
+                                ),
                         ),
-                      );
-                    }
-
-                    return ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.md,
-                        AppSpacing.xs,
-                        AppSpacing.md,
-                        96,
                       ),
-                      itemCount: items.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(height: AppSpacing.sm),
-                      itemBuilder: (context, index) {
-                        final item = items[index];
-                        final subjectName = item.note.subjectId == null
-                            ? null
-                            : subjectMap[item.note.subjectId!];
-                        return _NoteCard(
+                    );
+                  }
+
+                  Widget card(int index) {
+                    final item = items[index];
+                    return Padding(
+                      key: ValueKey(item.note.id),
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      child: DudeEntrance(
+                        index: index % _notesPerBlock,
+                        child: _NoteCard(
                           item: item,
-                          subjectName: subjectName,
+                          subjectName: item.note.subjectId == null
+                              ? null
+                              : subjectMap[item.note.subjectId!],
                           onTap: () => _openEditor(existing: item),
                           onDelete: () => _confirmDelete(item.note),
-                        );
-                      },
+                        ),
+                      ),
                     );
-                  },
-                ),
+                  }
+
+                  // Pinboard: two free-flowing columns, built lazily in
+                  // blocks so large collections stay smooth.
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      final columns = constraints.maxWidth >= 700 ? 3 : 2;
+                      return ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          96,
+                        ),
+                        itemCount: (items.length / _notesPerBlock).ceil(),
+                        itemBuilder: (context, block) {
+                          final first = block * _notesPerBlock;
+                          final last = math.min(
+                            first + _notesPerBlock,
+                            items.length,
+                          );
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (var c = 0; c < columns; c++) ...[
+                                if (c > 0) const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      for (
+                                        var i = first + c;
+                                        i < last;
+                                        i += columns
+                                      )
+                                        card(i),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -224,94 +256,125 @@ class _NoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dudeColors = DudeColors.of(context);
-    final isLight = theme.brightness == Brightness.light;
-    final hasTitle = item.note.title.trim().isNotEmpty;
+    final note = item.note;
+    final accent = DudeAccents.forId(note.id);
+    final hasTitle = note.title.trim().isNotEmpty;
+    final hasImages = item.imagePaths.isNotEmpty;
 
     return DudeCard(
       onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  hasTitle ? item.note.title : 'Untitled note',
-                  style: theme.textTheme.titleSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+      backgroundColor: accent.soft(context),
+      padding: EdgeInsets.zero,
+      child: ClipRRect(
+        borderRadius: AppSpacing.cardBorderRadius,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (hasImages)
+              _NoteCover(path: item.imagePaths.first)
+            else
+              Container(height: 8, color: accent.color),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 6, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Text(
+                      hasTitle ? note.title : 'Untitled note',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: accent.onSurface(context),
+                        height: 1.2,
+                      ),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (note.content.trim().isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Text(
+                        note.content,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          height: 1.35,
+                        ),
+                        maxLines: 7,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: [
+                            if (subjectName != null)
+                              DudeTag(
+                                label: subjectName!,
+                                background: theme.colorScheme.surface
+                                    .withValues(alpha: 0.75),
+                                foreground: theme.colorScheme.onSurface,
+                              ),
+                            if (hasImages)
+                              DudeTag(
+                                label:
+                                    '${item.imagePaths.length}/${NotesRepository.maxImagesPerNote} images',
+                                background: theme.colorScheme.surface
+                                    .withValues(alpha: 0.75),
+                                foreground: theme.colorScheme.onSurface,
+                              ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Delete note',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          size: 19,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        onPressed: onDelete,
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              IconButton(
-                tooltip: 'Delete note',
-                icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                onPressed: onDelete,
-              ),
-            ],
-          ),
-          if (item.note.content.trim().isNotEmpty) ...[
-            Text(
-              item.note.content,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: dudeColors.secondaryText,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: AppSpacing.xs),
           ],
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xxs,
-            children: [
-              if (subjectName != null)
-                _MetaBadge(
-                  label: subjectName!,
-                  color: isLight
-                      ? dudeColors.skyBlue
-                      : dudeColors.skyBlue.withValues(alpha: 0.2),
-                ),
-              if (item.imagePaths.isNotEmpty)
-                _MetaBadge(
-                  label:
-                      '${item.imagePaths.length}/${NotesRepository.maxImagesPerNote} images',
-                  color: isLight
-                      ? dudeColors.peach
-                      : dudeColors.peach.withValues(alpha: 0.2),
-                ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _MetaBadge extends StatelessWidget {
-  const _MetaBadge({required this.label, required this.color});
+/// First attached photo, shown as the note's cover.
+class _NoteCover extends StatelessWidget {
+  const _NoteCover({required this.path});
 
-  final String label;
-  final Color color;
+  final String path;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: 2,
+    final file = File(path);
+    final fallback = SizedBox(
+      height: 56,
+      child: Icon(
+        Icons.image_outlined,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-      ),
-      child: Text(
-        label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.onSurface,
-        ),
-      ),
+    );
+    if (!file.existsSync()) return fallback;
+    return Image.file(
+      file,
+      height: 110,
+      fit: BoxFit.cover,
+      cacheWidth: 600,
+      errorBuilder: (_, _, _) => fallback,
     );
   }
 }

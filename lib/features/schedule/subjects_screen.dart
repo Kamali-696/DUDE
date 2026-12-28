@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_accents.dart';
+import '../../core/widgets/dude_bits.dart';
+import '../../core/widgets/dude_feature_header.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/dude_button.dart';
 import '../../core/widgets/dude_card.dart';
@@ -54,174 +56,178 @@ class _SubjectsScreenState extends ConsumerState<SubjectsScreen> {
   Widget build(BuildContext context) {
     final subjectsAsync = ref.watch(allSubjectsProvider);
     final theme = Theme.of(context);
-    final dudeColors = DudeColors.of(context);
 
     return DudeGradientBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          title: const Text('Subjects'),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_rounded),
-            tooltip: 'Back',
-            onPressed: widget.onBack,
-          ),
-          actions: [
-            FilterChip(
-              label: const Text('Archived'),
-              selected: _showArchived,
-              onSelected: (value) => setState(() => _showArchived = value),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-          ],
-        ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _openSubjectDialog(),
           icon: const Icon(Icons.add_rounded),
           label: const Text('Add Subject'),
         ),
-        body: SafeArea(
-          top: false,
-          child: subjectsAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) => DudeEmptyState(
-              icon: Icons.error_outline_rounded,
-              title: 'Could not load subjects',
-              description: error.toString(),
-            ),
-            data: (allSubjects) {
-              final visible = _showArchived
-                  ? allSubjects
-                  : allSubjects.where((s) => !s.isArchived).toList();
-
-              if (visible.isEmpty) {
-                return Padding(
-                  padding: AppSpacing.screenPadding,
-                  child: DudeCard(
-                    padding: EdgeInsets.zero,
-                    child: DudeEmptyState(
-                      icon: Icons.menu_book_rounded,
-                      title: _showArchived
-                          ? 'No subjects yet'
-                          : 'No active subjects',
-                      description:
-                          'Add your subjects with optional codes and target '
-                          'attendance thresholds (default 75%).',
-                      action: DudeButton(
-                        label: 'Add Subject',
-                        icon: Icons.add_rounded,
-                        onPressed: () => _openSubjectDialog(),
-                      ),
-                    ),
-                  ),
-                );
-              }
-
-              return ListView.separated(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  96,
+        body: Column(
+          children: [
+            DudeFeatureHeader(
+              title: 'Subjects',
+              accent: DudeAccents.blue,
+              motif: DudeMotif.blocks,
+              onBack: widget.onBack,
+              trailing: DudeOnAccent(
+                accent: DudeAccents.blue,
+                child: FilterChip(
+                  label: const Text('Archived'),
+                  selected: _showArchived,
+                  onSelected: (value) => setState(() => _showArchived = value),
                 ),
-                itemCount: visible.length,
-                separatorBuilder: (_, _) =>
-                    const SizedBox(height: AppSpacing.sm),
-                itemBuilder: (context, index) {
-                  final subject = visible[index];
-                  final thresholdText = subject.attendanceThreshold == null
-                      ? 'Uses global target'
-                      : 'Target ${subject.attendanceThreshold!.toStringAsFixed(0)}%';
-                  final badgeBg = subject.isArchived
-                      ? dudeColors.border.withValues(alpha: 0.4)
-                      : (theme.brightness == Brightness.light
-                            ? dudeColors.mint
-                            : dudeColors.mint.withValues(alpha: 0.2));
+              ),
+            ),
+            Expanded(
+              child: subjectsAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, _) => DudeEmptyState(
+                  icon: Icons.error_outline_rounded,
+                  title: 'Could not load subjects',
+                  description: error.toString(),
+                ),
+                data: (allSubjects) {
+                  final visible = _showArchived
+                      ? allSubjects
+                      : allSubjects.where((s) => !s.isArchived).toList();
 
-                  return DudeCard(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+                  if (visible.isEmpty) {
+                    return SingleChildScrollView(
+                      padding: AppSpacing.screenPadding,
+                      child: DudeCard(
+                        padding: EdgeInsets.zero,
+                        child: DudeEmptyState(
+                          icon: Icons.menu_book_rounded,
+                          title: _showArchived
+                              ? 'No subjects yet'
+                              : 'No active subjects',
+                          description:
+                              'Add your subjects with optional codes and target '
+                              'attendance thresholds (default 75%).',
+                          action: DudeButton(
+                            label: 'Add Subject',
+                            icon: Icons.add_rounded,
+                            onPressed: () => _openSubjectDialog(),
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      96,
+                    ),
+                    itemCount: visible.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: AppSpacing.sm),
+                    itemBuilder: (context, index) {
+                      final subject = visible[index];
+                      final thresholdText = subject.attendanceThreshold == null
+                          ? 'Uses global target'
+                          : 'Target ${subject.attendanceThreshold!.toStringAsFixed(0)}%';
+                      final accent = DudeAccents.forId(subject.id);
+
+                      return DudeCard(
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 50,
+                              height: 50,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: subject.isArchived
+                                    ? accent.soft(context)
+                                    : accent.color,
+                                borderRadius: BorderRadius.circular(17),
+                              ),
+                              child: Icon(
+                                Icons.menu_book_rounded,
+                                color: subject.isArchived
+                                    ? accent.onSurface(context)
+                                    : accent.ink,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Flexible(
-                                    child: Text(
-                                      subject.name,
-                                      style: theme.textTheme.titleMedium,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  if (subject.isArchived) ...[
-                                    const SizedBox(width: AppSpacing.xs),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.xs,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: badgeBg,
-                                        borderRadius: BorderRadius.circular(
-                                          AppSpacing.radiusSm,
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          subject.name,
+                                          style: theme.textTheme.titleMedium,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                      child: Text(
-                                        'Archived',
-                                        style: theme.textTheme.labelSmall,
+                                      if (subject.isArchived) ...[
+                                        const SizedBox(width: AppSpacing.xs),
+                                        DudeTag.soft(
+                                          context,
+                                          label: 'Archived',
+                                          accent: DudeAccents.slate,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: AppSpacing.xxs),
+                                  Wrap(
+                                    spacing: AppSpacing.xs,
+                                    runSpacing: AppSpacing.xxs,
+                                    children: [
+                                      if (subject.code != null &&
+                                          subject.code!.isNotEmpty)
+                                        Text(
+                                          subject.code!,
+                                          style: theme.textTheme.bodySmall,
+                                        ),
+                                      Text(
+                                        thresholdText,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: theme.colorScheme.primary,
+                                            ),
                                       ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              const SizedBox(height: AppSpacing.xxs),
-                              Wrap(
-                                spacing: AppSpacing.xs,
-                                runSpacing: AppSpacing.xxs,
-                                children: [
-                                  if (subject.code != null &&
-                                      subject.code!.isNotEmpty)
-                                    Text(
-                                      subject.code!,
-                                      style: theme.textTheme.bodySmall,
-                                    ),
-                                  Text(
-                                    thresholdText,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: theme.colorScheme.primary,
-                                    ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ],
-                          ),
+                            ),
+                            IconButton(
+                              tooltip: 'Edit subject',
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () =>
+                                  _openSubjectDialog(existing: subject),
+                            ),
+                            IconButton(
+                              tooltip: subject.isArchived
+                                  ? 'Unarchive subject'
+                                  : 'Archive subject',
+                              icon: Icon(
+                                subject.isArchived
+                                    ? Icons.unarchive_outlined
+                                    : Icons.archive_outlined,
+                              ),
+                              onPressed: () => _toggleArchive(subject),
+                            ),
+                          ],
                         ),
-                        IconButton(
-                          tooltip: 'Edit subject',
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () =>
-                              _openSubjectDialog(existing: subject),
-                        ),
-                        IconButton(
-                          tooltip: subject.isArchived
-                              ? 'Unarchive subject'
-                              : 'Archive subject',
-                          icon: Icon(
-                            subject.isArchived
-                                ? Icons.unarchive_outlined
-                                : Icons.archive_outlined,
-                          ),
-                          onPressed: () => _toggleArchive(subject),
-                        ),
-                      ],
-                    ),
+                      );
+                    },
                   );
                 },
-              );
-            },
-          ),
+              ),
+            ),
+          ],
         ),
       ),
     );

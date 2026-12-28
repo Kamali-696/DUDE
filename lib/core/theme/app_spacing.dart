@@ -34,11 +34,11 @@ abstract final class AppSpacing {
     vertical: md,
   );
 
-  // Corner radii (16dp cards, 12dp buttons & inputs)
-  static const double radiusSm = 8;
-  static const double radiusButton = 12;
-  static const double radiusInput = 12;
-  static const double radiusCard = 16;
+  // Corner radii (26dp cards, 18dp buttons & inputs)
+  static const double radiusSm = 10;
+  static const double radiusButton = 18;
+  static const double radiusInput = 18;
+  static const double radiusCard = 26;
   static const double radiusPill = 999;
 
   static const BorderRadius cardBorderRadius = BorderRadius.all(

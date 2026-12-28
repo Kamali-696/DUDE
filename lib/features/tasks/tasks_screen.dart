@@ -4,6 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/database/app_database.dart';
 import '../../core/database/database_constants.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_accents.dart';
+import '../../core/utils/friendly_dates.dart';
+import '../../core/widgets/dude_bits.dart';
+import '../../core/widgets/dude_feature_header.dart';
+import '../../core/widgets/dude_mascot.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/dude_button.dart';
 import '../../core/widgets/dude_card.dart';
@@ -58,119 +63,125 @@ class TasksScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final filter = ref.watch(taskFilterProvider);
     final tasksAsync = ref.watch(filteredTasksProvider);
-    final theme = Theme.of(context);
-    final dudeColors = DudeColors.of(context);
+    final all = ref.watch(allTasksProvider).asData?.value ?? const <Task>[];
+    final done = all.where((t) => t.isCompleted).length;
 
     return DudeGradientBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          title: const Text('Tasks'),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_rounded),
-            tooltip: 'Back',
-            onPressed: onBack,
-          ),
-        ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _openEditor(context),
           icon: const Icon(Icons.add_rounded),
           label: const Text('New Task'),
         ),
-        body: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              // Filter chips
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.xs,
-                ),
-                child: Row(
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Pending'),
-                      selected: filter == TaskFilter.pending,
-                      onSelected: (_) => ref
-                          .read(taskFilterProvider.notifier)
-                          .select(TaskFilter.pending),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    ChoiceChip(
-                      label: const Text('Completed'),
-                      selected: filter == TaskFilter.completed,
-                      onSelected: (_) => ref
-                          .read(taskFilterProvider.notifier)
-                          .select(TaskFilter.completed),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    ChoiceChip(
-                      label: const Text('All'),
-                      selected: filter == TaskFilter.all,
-                      onSelected: (_) => ref
-                          .read(taskFilterProvider.notifier)
-                          .select(TaskFilter.all),
-                    ),
+        body: Column(
+          children: [
+            DudeFeatureHeader(
+              title: 'Tasks',
+              subtitle: all.isEmpty
+                  ? 'Get it out of your head and onto the list.'
+                  : '$done of ${all.length} done',
+              accent: DudeAccents.pink,
+              motif: DudeMotif.waves,
+              onBack: onBack,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (all.isNotEmpty) ...[
+                    _ProgressBar(value: done / all.length),
+                    const SizedBox(height: AppSpacing.sm),
                   ],
-                ),
-              ),
-              Expanded(
-                child: tasksAsync.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (error, _) => DudeEmptyState(
-                    icon: Icons.error_outline_rounded,
-                    title: 'Could not load tasks',
-                    description: error.toString(),
-                  ),
-                  data: (tasks) {
-                    if (tasks.isEmpty) {
-                      final emptyTitle = switch (filter) {
-                        TaskFilter.pending => 'No pending tasks',
-                        TaskFilter.completed => 'No completed tasks yet',
-                        TaskFilter.all => 'No tasks yet',
-                      };
-                      return Padding(
-                        padding: AppSpacing.screenPadding,
-                        child: DudeCard(
-                          padding: EdgeInsets.zero,
-                          child: DudeEmptyState(
-                            icon: Icons.check_circle_outline_rounded,
-                            badgeColor: theme.brightness == Brightness.light
-                                ? dudeColors.peach
-                                : dudeColors.peach.withValues(alpha: 0.2),
-                            title: emptyTitle,
-                            description: filter == TaskFilter.completed
-                                ? 'Tasks you check off will appear here.'
-                                : 'Add assignments, reminders, and due dates '
-                                      'with priority tags.',
-                            action: filter == TaskFilter.completed
-                                ? null
-                                : DudeButton(
-                                    label: 'Create Task',
-                                    icon: Icons.add_rounded,
-                                    onPressed: () => _openEditor(context),
-                                  ),
-                          ),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Pending'),
+                          selected: filter == TaskFilter.pending,
+                          onSelected: (_) => ref
+                              .read(taskFilterProvider.notifier)
+                              .select(TaskFilter.pending),
                         ),
-                      );
-                    }
-
-                    return ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.md,
-                        AppSpacing.xs,
-                        AppSpacing.md,
-                        96,
+                        const SizedBox(width: AppSpacing.xs),
+                        ChoiceChip(
+                          label: const Text('Completed'),
+                          selected: filter == TaskFilter.completed,
+                          onSelected: (_) => ref
+                              .read(taskFilterProvider.notifier)
+                              .select(TaskFilter.completed),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        ChoiceChip(
+                          label: const Text('All'),
+                          selected: filter == TaskFilter.all,
+                          onSelected: (_) => ref
+                              .read(taskFilterProvider.notifier)
+                              .select(TaskFilter.all),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: tasksAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, _) => DudeEmptyState(
+                  icon: Icons.error_outline_rounded,
+                  title: 'Could not load tasks',
+                  description: error.toString(),
+                ),
+                data: (tasks) {
+                  if (tasks.isEmpty) {
+                    final emptyTitle = switch (filter) {
+                      TaskFilter.pending => 'No pending tasks',
+                      TaskFilter.completed => 'No completed tasks yet',
+                      TaskFilter.all => 'No tasks yet',
+                    };
+                    return SingleChildScrollView(
+                      padding: AppSpacing.screenPadding,
+                      child: DudeCard(
+                        padding: EdgeInsets.zero,
+                        child: DudeEmptyState(
+                          icon: Icons.check_circle_outline_rounded,
+                          look: filter == TaskFilter.pending && done > 0
+                              ? MascotLook.delighted
+                              : MascotLook.cheerful,
+                          badgeColor: DudeAccents.pink.soft(context),
+                          title: emptyTitle,
+                          description: filter == TaskFilter.completed
+                              ? 'Tasks you check off will appear here.'
+                              : 'Add assignments, reminders, and due dates '
+                                    'with priority tags.',
+                          action: filter == TaskFilter.completed
+                              ? null
+                              : DudeButton(
+                                  label: 'Create Task',
+                                  icon: Icons.add_rounded,
+                                  onPressed: () => _openEditor(context),
+                                ),
+                        ),
                       ),
-                      itemCount: tasks.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(height: AppSpacing.sm),
-                      itemBuilder: (context, index) {
-                        final task = tasks[index];
-                        return _TaskCard(
+                    );
+                  }
+
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      96,
+                    ),
+                    itemCount: tasks.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: AppSpacing.sm),
+                    itemBuilder: (context, index) {
+                      final task = tasks[index];
+                      return DudeEntrance(
+                        key: ValueKey(task.id),
+                        index: index,
+                        child: _TaskCard(
                           task: task,
                           onToggleComplete: () => ref
                               .read(tasksRepositoryProvider)
@@ -180,15 +191,38 @@ class TasksScreen extends ConsumerWidget {
                               ),
                           onTap: () => _openEditor(context, existing: task),
                           onDelete: () => _confirmDelete(context, ref, task),
-                        );
-                      },
-                    );
-                  },
-                ),
+                        ),
+                      );
+                    },
+                  );
+                },
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+class _ProgressBar extends StatelessWidget {
+  const _ProgressBar({required this.value});
+
+  final double value;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = DudeAccents.pink.ink;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: value),
+      duration: const Duration(milliseconds: 600),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, _) => LinearProgressIndicator(
+        value: v,
+        minHeight: 12,
+        borderRadius: BorderRadius.circular(12),
+        color: ink,
+        backgroundColor: ink.withValues(alpha: 0.16),
       ),
     );
   }
@@ -211,25 +245,30 @@ class _TaskCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dudeColors = DudeColors.of(context);
-    final isLight = theme.brightness == Brightness.light;
 
-    final (priorityLabel, priorityTint) = switch (task.priority) {
-      TaskPriority.low => ('Low', dudeColors.mint),
-      TaskPriority.high => ('High', dudeColors.peach),
-      _ => ('Medium', dudeColors.skyBlue),
+    final (priorityLabel, accent) = switch (task.priority) {
+      TaskPriority.low => ('Low', DudeAccents.green),
+      TaskPriority.high => ('High', DudeAccents.coral),
+      _ => ('Medium', DudeAccents.blue),
     };
+
+    final overdue =
+        !task.isCompleted &&
+        task.deadline != null &&
+        FriendlyDates.daysBetween(DateTime.now(), task.deadline!) < 0;
 
     return DudeCard(
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: AppSpacing.xs,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Checkbox(
             value: task.isCompleted,
+            shape: const CircleBorder(),
+            side: BorderSide(color: accent.color, width: 2.5),
+            activeColor: accent.color,
+            checkColor: accent.ink,
             onChanged: (_) => onToggleComplete(),
             semanticLabel: 'Mark ${task.title} complete',
           ),
@@ -241,7 +280,7 @@ class _TaskCard extends StatelessWidget {
                 children: [
                   Text(
                     task.title,
-                    style: theme.textTheme.titleSmall?.copyWith(
+                    style: theme.textTheme.titleMedium?.copyWith(
                       decoration: task.isCompleted
                           ? TextDecoration.lineThrough
                           : null,
@@ -264,46 +303,22 @@ class _TaskCard extends StatelessWidget {
                     spacing: AppSpacing.xs,
                     runSpacing: AppSpacing.xxs,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xs,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isLight
-                              ? priorityTint
-                              : priorityTint.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(
-                            AppSpacing.radiusSm,
-                          ),
-                        ),
-                        child: Text(
-                          priorityLabel,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.onSurface,
-                          ),
-                        ),
+                      DudeTag.soft(
+                        context,
+                        label: priorityLabel,
+                        accent: accent,
+                        icon: Icons.flag_rounded,
                       ),
                       if (task.deadline != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xs,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isLight
-                                ? dudeColors.lavender
-                                : dudeColors.lavender.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusSm,
-                            ),
-                          ),
-                          child: Text(
-                            'Due ${ScheduleRepository.toIsoDate(task.deadline!)}',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
+                        DudeTag.soft(
+                          context,
+                          label: task.isCompleted
+                              ? FriendlyDates.short(task.deadline!)
+                              : FriendlyDates.due(task.deadline!),
+                          accent: overdue
+                              ? DudeAccents.coral
+                              : DudeAccents.slate,
+                          icon: Icons.event_rounded,
                         ),
                     ],
                   ),
@@ -342,7 +357,9 @@ class _TaskEditorDialogState extends ConsumerState<_TaskEditorDialog> {
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController(text: widget.existing?.title ?? '');
+    _titleController = TextEditingController(
+      text: widget.existing?.title ?? '',
+    );
     _descriptionController = TextEditingController(
       text: widget.existing?.description ?? '',
     );

@@ -2,16 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 
-/// Soft pastel full-area gradient container that adapts to light and dark mode.
-///
-/// Wrap a screen's body (or a showcase panel) in [DudeGradientBackground] to
-/// give it Dude's gentle, calm atmosphere without harsh solid fills.
+/// Quiet full-area canvas; the colour on top of it comes from the content.
 class DudeGradientBackground extends StatelessWidget {
-  const DudeGradientBackground({
-    super.key,
-    required this.child,
-    this.gradient,
-  });
+  const DudeGradientBackground({super.key, required this.child, this.gradient});
 
   final Widget child;
   final Gradient? gradient;
