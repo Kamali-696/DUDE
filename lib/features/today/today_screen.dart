@@ -18,6 +18,7 @@ import '../attendance/attendance_screen.dart' show attendanceChipOptions;
 import '../attendance/data/attendance_insight.dart';
 import '../attendance/data/attendance_repository.dart';
 import '../attendance/providers/attendance_providers.dart';
+import '../attendance/widgets/save_attendance.dart';
 import '../mood_space/data/mood_quotes.dart';
 import '../notes/notes_screen.dart';
 import '../notes/providers/notes_providers.dart';
@@ -183,13 +184,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                                   isoDate: isoDate,
                                 )?.status ??
                                 AttendanceStatus.pending,
-                            onMark: (status) => ref
-                                .read(attendanceRepositoryProvider)
-                                .markAttendance(
-                                  date: today,
-                                  session: sessions[i],
-                                  status: status,
-                                ),
+                            onMark: (status) => saveAttendance(
+                              context,
+                              ref,
+                              date: today,
+                              session: sessions[i],
+                              status: status,
+                            ),
                           ),
                         ),
                         if (i < sessions.length - 1)

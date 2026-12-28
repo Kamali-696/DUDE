@@ -6,7 +6,9 @@ import '../../core/database/database_constants.dart';
 import '../../core/theme/app_accents.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/utils/friendly_dates.dart';
 import '../../core/widgets/dude_bits.dart';
+import '../../core/widgets/dude_button.dart';
 import '../../core/widgets/dude_card.dart';
 import '../../core/widgets/dude_empty_state.dart';
 import '../../core/widgets/dude_feature_header.dart';
@@ -15,9 +17,11 @@ import '../../core/widgets/dude_mascot.dart';
 import '../../core/widgets/dude_section_header.dart';
 import '../schedule/data/schedule_repository.dart';
 import '../schedule/providers/schedule_providers.dart';
+import '../schedule/widgets/exception_form_dialog.dart';
 import 'data/attendance_insight.dart';
 import 'data/attendance_repository.dart';
 import 'providers/attendance_providers.dart';
+import 'widgets/save_attendance.dart';
 
 /// Marking options shared by Today and Attendance.
 const attendanceChipOptions = [
@@ -36,16 +40,30 @@ class AttendanceScreen extends ConsumerWidget {
 
   final VoidCallback? onBackToToday;
 
-  Future<void> _mark(
-    BuildContext context,
-    WidgetRef ref, {
+  Future<void> _addClass(
+    BuildContext context, {
     required DateTime date,
-    required EffectiveClassSession session,
-    required String status,
-  }) async {
-    await ref
-        .read(attendanceRepositoryProvider)
-        .markAttendance(date: date, session: session, status: status);
+    required List<Subject> subjects,
+  }) => showDialog<void>(
+    context: context,
+    builder: (context) => ExceptionFormDialog(
+      initialDate: date,
+      subjects: subjects,
+      dayEntries: const [],
+    ),
+  );
+
+  /// Most recent day before [date] that has a class in the weekly timetable.
+  static DateTime? _previousClassDay(
+    DateTime date,
+    List<TimetableEntry> entries,
+  ) {
+    final weekdays = {for (final e in entries) e.dayOfWeek};
+    for (var back = 1; back <= 7; back++) {
+      final day = DateTime(date.year, date.month, date.day - back);
+      if (weekdays.contains(day.weekday)) return day;
+    }
+    return null;
   }
 
   @override
@@ -118,6 +136,15 @@ class AttendanceScreen extends ConsumerWidget {
                 ),
                 data: (sessions) {
                   if (sessions.isEmpty) {
+                    final activeSubjects = [
+                      for (final s in allSubjects)
+                        if (!s.isArchived) s,
+                    ];
+                    final previousDay = _previousClassDay(
+                      selectedDate,
+                      ref.watch(allTimetableEntriesProvider).asData?.value ??
+                          const [],
+                    );
                     return DudeCard(
                       padding: EdgeInsets.zero,
                       child: DudeEmptyState(
@@ -126,8 +153,38 @@ class AttendanceScreen extends ConsumerWidget {
                         badgeColor: DudeAccents.green.soft(context),
                         title: 'No classes scheduled',
                         description:
-                            'Add recurring periods or extra classes in '
-                            'Schedule to mark attendance for this date.',
+                            'Your timetable has nothing on '
+                            '${FriendlyDates.short(selectedDate)}. Pick a '
+                            'class day, or add a class for just this date.',
+                        action: Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: AppSpacing.xs,
+                          runSpacing: AppSpacing.xs,
+                          children: [
+                            if (previousDay != null)
+                              DudeButton(
+                                label:
+                                    'Go to ${FriendlyDates.short(previousDay)}',
+                                icon: Icons.history_rounded,
+                                onPressed: () => ref
+                                    .read(
+                                      selectedAttendanceDateProvider.notifier,
+                                    )
+                                    .select(previousDay),
+                              ),
+                            if (activeSubjects.isNotEmpty)
+                              DudeButton(
+                                label: 'Add a class',
+                                icon: Icons.add_rounded,
+                                variant: DudeButtonVariant.secondary,
+                                onPressed: () => _addClass(
+                                  context,
+                                  date: selectedDate,
+                                  subjects: activeSubjects,
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     );
                   }
@@ -147,7 +204,7 @@ class AttendanceScreen extends ConsumerWidget {
                                 ),
                               )?.status ??
                               AttendanceStatus.pending,
-                          onSelectStatus: (status) => _mark(
+                          onSelectStatus: (status) => saveAttendance(
                             context,
                             ref,
                             date: selectedDate,
