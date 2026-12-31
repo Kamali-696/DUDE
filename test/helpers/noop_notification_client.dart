@@ -9,6 +9,27 @@ class NoopNotificationClient implements LocalNotificationClient {
   Future<bool> requestPermissions() async => true;
 
   @override
+  Future<bool> areAllowed() async => true;
+
+  @override
+  Future<bool> canBeExact() async => true;
+
+  @override
+  Future<void> requestExact() async {}
+
+  @override
+  Future<void> openSystemSettings() async {}
+
+  @override
+  Future<void> showNow({
+    required int id,
+    required String title,
+    required String body,
+    required String channelId,
+    required String channelName,
+  }) async {}
+
+  @override
   Future<void> scheduleNotification({
     required int id,
     required String title,

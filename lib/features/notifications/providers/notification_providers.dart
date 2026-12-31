@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/database_provider.dart';
+import '../../../core/platform/dude_platform.dart';
 import '../../attendance/providers/attendance_providers.dart';
+import '../../mood_space/data/mood_quotes.dart';
 import '../../schedule/providers/schedule_providers.dart';
 import '../../settings/data/settings_repository.dart';
 import '../../settings/providers/settings_providers.dart';
@@ -12,8 +14,12 @@ import '../data/notification_scheduler.dart';
 import '../data/personal_reminder.dart';
 
 /// Platform notification client provider (override in tests with a fake).
-final localNotificationClientProvider = Provider<LocalNotificationClient>((ref) {
-  return FlutterLocalNotificationsClient();
+final localNotificationClientProvider = Provider<LocalNotificationClient>((
+  ref,
+) {
+  return FlutterLocalNotificationsClient(
+    platform: ref.watch(dudePlatformProvider),
+  );
 });
 
 /// Scheduler coordinating briefing, task, and personal reminder notifications.
@@ -22,6 +28,33 @@ final notificationSchedulerProvider = Provider<NotificationScheduler>((ref) {
     client: ref.watch(localNotificationClientProvider),
   );
 });
+
+/// What the phone currently lets Dude do.
+typedef NotificationAccess = ({bool allowed, bool exact});
+
+/// Re-read whenever the app comes back to the foreground, because the user can
+/// change this in the phone's settings.
+final notificationAccessProvider = FutureProvider<NotificationAccess>((
+  ref,
+) async {
+  final client = ref.watch(localNotificationClientProvider);
+  return (allowed: await client.areAllowed(), exact: await client.canBeExact());
+});
+
+/// Asks for notification permission the first time the app opens. Android
+/// blocks every notification until an app asks.
+Future<void> askForNotificationsOnce(WidgetRef ref) async {
+  const askedKey = 'notification_permission_asked';
+  final settingsDao = ref.read(appDatabaseProvider).settingsDao;
+  final client = ref.read(localNotificationClientProvider);
+  final settings = await ref.read(appSettingsProvider.future);
+  if (!settings.notificationsEnabled) return;
+  if (await settingsDao.getValue(askedKey) != null) return;
+  if (await client.areAllowed()) return;
+  await settingsDao.setValue(askedKey, 'true');
+  await client.requestPermissions();
+  if (ref.context.mounted) ref.invalidate(notificationAccessProvider);
+}
 
 /// Local JSON-backed repository for customizable personal reminders.
 final personalRemindersRepositoryProvider =
@@ -118,15 +151,16 @@ final notificationSyncProvider = Provider<void>((ref) {
   });
 
   final settings = ref.watch(appSettingsProvider).asData?.value;
-  final sessions = ref.watch(todayEffectiveScheduleProvider).asData?.value;
+  final days = ref.watch(upcomingDaysProvider).asData?.value;
   final subjects = ref.watch(allSubjectsProvider).asData?.value;
   final tasks = ref.watch(allTasksProvider).asData?.value;
   final stats = ref.watch(overallAttendanceStatsProvider).asData?.value;
   final reminders = ref.watch(personalRemindersProvider).asData?.value;
-  final today = ref.watch(todayDateProvider);
+  // Switching to exact timing has to re-create the alarms.
+  ref.watch(notificationAccessProvider.select((a) => a.value?.exact));
 
   if (settings == null ||
-      sessions == null ||
+      days == null ||
       subjects == null ||
       tasks == null ||
       stats == null ||
@@ -134,20 +168,25 @@ final notificationSyncProvider = Provider<void>((ref) {
     return;
   }
 
-  final dueTasks = filterAndSortTodayTasks(tasks, today);
-  final briefing = MorningBriefingBuilder.build(
-    settings: settings,
-    todaySessions: sessions,
-    subjects: {for (final s in subjects) s.id: s},
-    dueTasks: dueTasks,
-    attendanceStats: stats,
-  );
+  final sessionsByDate = {for (final day in days) day.date: day.sessions};
+  final subjectsById = {for (final s in subjects) s.id: s};
+  const quotes = MoodQuotes.byMood;
+  final tips = quotes[MoodType.energetic]!;
+  MorningBriefingContent briefingFor(DateTime day) =>
+      MorningBriefingBuilder.build(
+        settings: settings,
+        todaySessions: sessionsByDate[day] ?? const [],
+        subjects: subjectsById,
+        dueTasks: filterAndSortTodayTasks(tasks, day),
+        attendanceStats: stats,
+        motivationQuote: tips[day.day % tips.length],
+      );
 
   final scheduler = ref.watch(notificationSchedulerProvider);
   Future.microtask(() async {
     await scheduler.syncAll(
       settings: settings,
-      morningBriefing: briefing,
+      briefingFor: briefingFor,
       tasks: tasks,
       personalReminders: reminders,
     );

@@ -188,8 +188,11 @@ class SettingsScreen extends ConsumerWidget {
                                   .requestPermissions();
                             }
                             await notifier.setNotificationsEnabled(enabled);
+                            ref.invalidate(notificationAccessProvider);
                           },
                         ),
+                        if (settings.notificationsEnabled)
+                          const _NotificationAccessTiles(),
                         const Divider(height: 1),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
@@ -333,6 +336,94 @@ class SettingsScreen extends ConsumerWidget {
 }
 
 /// Coloured icon square leading a settings row.
+/// Shows what the phone is blocking, how to fix it, and a test button.
+class _NotificationAccessTiles extends ConsumerWidget {
+  const _NotificationAccessTiles();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final access = ref.watch(notificationAccessProvider).value;
+    if (access == null) return const SizedBox.shrink();
+    final client = ref.watch(localNotificationClientProvider);
+    final error = Theme.of(context).colorScheme.error;
+
+    Future<void> allow() async {
+      // Android stops showing its question after two refusals; the settings
+      // page is then the only way.
+      if (!await client.requestPermissions()) {
+        await client.openSystemSettings();
+      }
+      ref.invalidate(notificationAccessProvider);
+    }
+
+    Future<void> sendTest() async {
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      try {
+        await ref.read(notificationSchedulerProvider).sendTest();
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Sent. Swipe down from the top to see it.'),
+          ),
+        );
+      } catch (error) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Could not send it: $error')),
+        );
+      }
+    }
+
+    return Column(
+      children: [
+        const Divider(height: 1),
+        if (!access.allowed)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const _IconTile(
+              Icons.notifications_off_rounded,
+              DudeAccents.coral,
+            ),
+            title: Text(
+              'Your phone is blocking Dude',
+              style: TextStyle(color: error),
+            ),
+            subtitle: const Text('Allow notifications to get reminders'),
+            trailing: FilledButton(
+              onPressed: allow,
+              child: const Text('Allow'),
+            ),
+          )
+        else ...[
+          if (!access.exact) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const _IconTile(Icons.timer_rounded, DudeAccents.sun),
+              title: const Text('Reminders may be late'),
+              subtitle: const Text(
+                'Allow alarms so they arrive at the right minute',
+              ),
+              trailing: FilledButton(
+                onPressed: () async {
+                  await client.requestExact();
+                  ref.invalidate(notificationAccessProvider);
+                },
+                child: const Text('Allow'),
+              ),
+            ),
+            const Divider(height: 1),
+          ],
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const _IconTile(Icons.send_rounded, DudeAccents.green),
+            title: const Text('Send a test notification'),
+            onTap: sendTest,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _IconTile extends StatelessWidget {
   const _IconTile(this.icon, this.accent);
 

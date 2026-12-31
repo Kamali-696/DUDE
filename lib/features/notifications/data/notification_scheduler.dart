@@ -1,15 +1,23 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:timezone/data/latest.dart' as tz_data;
+import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/database/app_database.dart';
+import '../../../core/platform/dude_platform.dart';
 import '../../settings/data/settings_repository.dart';
 import 'morning_briefing_builder.dart';
 import 'personal_reminder.dart';
 
 /// Stable notification ID partitions so different reminder types never collide.
 abstract final class NotificationIds {
+  /// The next [briefingDays] mornings use this and the ids after it.
   static const int morningBriefing = 1000;
+  static const int briefingDays = 7;
+
+  /// Daily fallback once those run out because the app wasn't opened.
+  static const int briefingFallback = morningBriefing + briefingDays;
+  static const int test = 1900;
   static const int taskBase = 2000;
   static const int personalReminderBase = 3000;
 
@@ -25,6 +33,24 @@ abstract class LocalNotificationClient {
 
   /// Requests OS notification permission where required (e.g. Android 13+).
   Future<bool> requestPermissions();
+
+  /// Whether the phone currently lets Dude show notifications.
+  Future<bool> areAllowed();
+
+  /// Whether reminders can arrive at the exact minute.
+  Future<bool> canBeExact();
+  Future<void> requestExact();
+
+  /// Opens Dude's notification page in the phone's settings.
+  Future<void> openSystemSettings();
+
+  Future<void> showNow({
+    required int id,
+    required String title,
+    required String body,
+    required String channelId,
+    required String channelName,
+  });
 
   Future<void> scheduleNotification({
     required int id,
@@ -42,33 +68,107 @@ abstract class LocalNotificationClient {
 
 /// Production Android-friendly client powered by `flutter_local_notifications`.
 class FlutterLocalNotificationsClient implements LocalNotificationClient {
-  FlutterLocalNotificationsClient([FlutterLocalNotificationsPlugin? plugin])
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  FlutterLocalNotificationsClient({this.platform = const DudePlatform()});
 
-  final FlutterLocalNotificationsPlugin _plugin;
-  bool _initialized = false;
+  final DudePlatform platform;
+
+  final _plugin = FlutterLocalNotificationsPlugin();
+  Future<void>? _initializing;
+
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
 
   @override
-  Future<void> initialize() async {
-    if (_initialized) return;
+  Future<void> initialize() => _initializing ??= _initialize();
+
+  Future<void> _initialize() async {
     tz_data.initializeTimeZones();
+    final zone = await platform.timeZone();
+    if (zone != null) {
+      try {
+        tz.setLocalLocation(tz.getLocation(zone));
+      } on tz.LocationNotFoundException {
+        // Keep UTC: the first alarm is still at the right moment.
+      }
+    }
     const androidSettings = AndroidInitializationSettings(
       '@drawable/ic_notification',
     );
     const settings = InitializationSettings(android: androidSettings);
     await _plugin.initialize(settings: settings);
-    _initialized = true;
+    // Replaced by the `_v2` channels, which pop up on screen; Android never
+    // lets an app raise the importance of an existing channel.
+    for (final old in const [
+      'dude_morning_briefing',
+      'dude_task_reminders',
+      'dude_personal_reminders',
+    ]) {
+      await _android?.deleteNotificationChannel(channelId: old);
+    }
   }
 
   @override
   Future<bool> requestPermissions() async {
     await initialize();
-    final android = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    final granted = await android?.requestNotificationsPermission();
-    return granted ?? true;
+    return await _android?.requestNotificationsPermission() ?? true;
+  }
+
+  @override
+  Future<bool> areAllowed() async {
+    await initialize();
+    return await _android?.areNotificationsEnabled() ?? true;
+  }
+
+  @override
+  Future<bool> canBeExact() async {
+    await initialize();
+    return await _android?.canScheduleExactNotifications() ?? true;
+  }
+
+  @override
+  Future<void> requestExact() async {
+    await initialize();
+    await _android?.requestExactAlarmsPermission();
+  }
+
+  @override
+  Future<void> openSystemSettings() async {
+    await initialize();
+    await _android?.openAppNotificationSettings();
+  }
+
+  NotificationDetails _details(
+    String channelId,
+    String channelName,
+    String body,
+  ) => NotificationDetails(
+    android: AndroidNotificationDetails(
+      channelId,
+      channelName,
+      importance: Importance.high,
+      priority: Priority.high,
+      // Lets a long briefing expand instead of being cut off.
+      styleInformation: BigTextStyleInformation(body),
+    ),
+  );
+
+  @override
+  Future<void> showNow({
+    required int id,
+    required String title,
+    required String body,
+    required String channelId,
+    required String channelName,
+  }) async {
+    await initialize();
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: _details(channelId, channelName, body),
+    );
   }
 
   @override
@@ -82,14 +182,6 @@ class FlutterLocalNotificationsClient implements LocalNotificationClient {
     bool repeatDaily = false,
   }) async {
     await initialize();
-    final details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        channelId,
-        channelName,
-        importance: Importance.defaultImportance,
-        priority: Priority.defaultPriority,
-      ),
-    );
     final tzDate = tz.TZDateTime.from(scheduledAt, tz.local);
 
     await _plugin.zonedSchedule(
@@ -97,8 +189,10 @@ class FlutterLocalNotificationsClient implements LocalNotificationClient {
       title: title,
       body: body,
       scheduledDate: tzDate,
-      notificationDetails: details,
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      notificationDetails: _details(channelId, channelName, body),
+      androidScheduleMode: await canBeExact()
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: repeatDaily ? DateTimeComponents.time : null,
     );
   }
@@ -123,11 +217,11 @@ class NotificationScheduler {
 
   final LocalNotificationClient client;
 
-  static const String briefingChannelId = 'dude_morning_briefing';
+  static const String briefingChannelId = 'dude_morning_briefing_v2';
   static const String briefingChannelName = 'Morning Briefing';
-  static const String tasksChannelId = 'dude_task_reminders';
+  static const String tasksChannelId = 'dude_task_reminders_v2';
   static const String tasksChannelName = 'Task Reminders';
-  static const String personalChannelId = 'dude_personal_reminders';
+  static const String personalChannelId = 'dude_personal_reminders_v2';
   static const String personalChannelName = 'Personal Reminders';
 
   /// Returns the next occurrence of [hour]:[minute] relative to [now].
@@ -138,35 +232,53 @@ class NotificationScheduler {
   }) {
     final today = DateTime(now.year, now.month, now.day, hour, minute);
     if (today.isAfter(now)) return today;
-    return today.add(const Duration(days: 1));
+    return DateTime(now.year, now.month, now.day + 1, hour, minute);
   }
 
-  /// Schedules or cancels the daily morning briefing according to [settings].
+  /// Schedules a briefing written for each of the next few mornings, plus a
+  /// daily fallback after them, or cancels them all according to [settings].
   Future<void> syncMorningBriefing({
     required AppSettings settings,
-    required MorningBriefingContent content,
+    required MorningBriefingContent Function(DateTime day) briefingFor,
     DateTime? now,
   }) async {
     if (!settings.notificationsEnabled || !settings.morningBriefingEnabled) {
-      await client.cancel(NotificationIds.morningBriefing);
+      for (var i = 0; i <= NotificationIds.briefingDays; i++) {
+        await client.cancel(NotificationIds.morningBriefing + i);
+      }
       return;
     }
 
-    final scheduledAt = nextDailyTime(
+    final first = nextDailyTime(
       hour: settings.morningBriefingHour,
       minute: settings.morningBriefingMinute,
       now: now ?? DateTime.now(),
     );
-
-    await client.scheduleNotification(
-      id: NotificationIds.morningBriefing,
-      title: content.title,
-      body: content.body,
-      scheduledAt: scheduledAt,
-      channelId: briefingChannelId,
-      channelName: briefingChannelName,
-      repeatDaily: true,
-    );
+    for (var i = 0; i <= NotificationIds.briefingDays; i++) {
+      final at = DateTime(
+        first.year,
+        first.month,
+        first.day + i,
+        first.hour,
+        first.minute,
+      );
+      final isFallback = i == NotificationIds.briefingDays;
+      final content = isFallback
+          ? const MorningBriefingContent(
+              title: 'Good morning from Dude',
+              body: "Open Dude to see today's plan.",
+            )
+          : briefingFor(DateTime(at.year, at.month, at.day));
+      await client.scheduleNotification(
+        id: NotificationIds.morningBriefing + i,
+        title: content.title,
+        body: content.body,
+        scheduledAt: at,
+        channelId: briefingChannelId,
+        channelName: briefingChannelName,
+        repeatDaily: isFallback,
+      );
+    }
   }
 
   /// Schedules or cancels a deadline reminder for [task].
@@ -250,35 +362,69 @@ class NotificationScheduler {
   /// Requests notification permissions when notifications are enabled.
   Future<bool> requestPermissions() => client.requestPermissions();
 
-  /// Synchronizes morning briefing (built fresh from current data), all task
-  /// deadline reminders, and all personal reminders.
+  /// Shows a notification straight away so the user can see they work.
+  Future<void> sendTest() => client.showNow(
+    id: NotificationIds.test,
+    title: 'Notifications are working',
+    body: 'Dude will remind you just like this.',
+    channelId: personalChannelId,
+    channelName: personalChannelName,
+  );
+
+  Future<void> _queue = Future.value();
+  int _latestSync = 0;
+
+  /// Synchronizes the morning briefings, all task deadline reminders, and all
+  /// personal reminders.
+  ///
+  /// Runs one at a time, and skips a run that newer data has replaced.
   Future<void> syncAll({
     required AppSettings settings,
-    required MorningBriefingContent morningBriefing,
+    required MorningBriefingContent Function(DateTime day) briefingFor,
     required List<Task> tasks,
     required List<PersonalReminder> personalReminders,
     DateTime? now,
-  }) async {
-    if (!settings.notificationsEnabled) {
-      await client.cancelAll();
-      return;
-    }
+  }) {
+    final ticket = ++_latestSync;
+    return _queue = _queue.then((_) async {
+      if (ticket != _latestSync) return;
+      if (!settings.notificationsEnabled) {
+        await _attempt(client.cancelAll);
+        return;
+      }
 
-    final currentNow = now ?? DateTime.now();
-    await syncMorningBriefing(
-      settings: settings,
-      content: morningBriefing,
-      now: currentNow,
-    );
-    for (final task in tasks) {
-      await syncTaskReminder(task: task, settings: settings, now: currentNow);
-    }
-    for (final reminder in personalReminders) {
-      await syncPersonalReminder(
-        reminder: reminder,
-        settings: settings,
-        now: currentNow,
+      final currentNow = now ?? DateTime.now();
+      await _attempt(
+        () => syncMorningBriefing(
+          settings: settings,
+          briefingFor: briefingFor,
+          now: currentNow,
+        ),
       );
+      for (final task in tasks) {
+        await _attempt(
+          () =>
+              syncTaskReminder(task: task, settings: settings, now: currentNow),
+        );
+      }
+      for (final reminder in personalReminders) {
+        await _attempt(
+          () => syncPersonalReminder(
+            reminder: reminder,
+            settings: settings,
+            now: currentNow,
+          ),
+        );
+      }
+    });
+  }
+
+  /// One reminder failing must not stop the rest.
+  Future<void> _attempt(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (error) {
+      debugPrint('Could not sync a notification: $error');
     }
   }
 }

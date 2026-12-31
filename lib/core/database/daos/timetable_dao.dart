@@ -109,6 +109,13 @@ class TimetableDao extends DatabaseAccessor<AppDatabase>
         .watch();
   }
 
+  /// Exceptions on or after [isoDate].
+  Stream<List<TimetableException>> watchExceptionsFrom(String isoDate) {
+    return (select(
+      timetableExceptions,
+    )..where((t) => t.date.isBiggerOrEqualValue(isoDate))).watch();
+  }
+
   Future<bool> updateException(TimetableException exception) {
     return update(timetableExceptions).replace(exception);
   }

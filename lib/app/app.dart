@@ -38,7 +38,18 @@ class _DudeAppState extends ConsumerState<DudeApp> {
     super.initState();
     final now = DateTime.now();
     _day = DateTime(now.year, now.month, now.day);
-    _lifecycle = AppLifecycleListener(onResume: _refreshDates);
+    _lifecycle = AppLifecycleListener(onResume: _onResume);
+    if (!widget.showIntro) askForNotificationsOnce(ref);
+  }
+
+  void _onResume() {
+    _refreshDates();
+    ref.invalidate(notificationAccessProvider);
+  }
+
+  void _finishIntro() {
+    setState(() => _introVisible = false);
+    askForNotificationsOnce(ref);
   }
 
   void _refreshDates() {
@@ -83,7 +94,7 @@ class _DudeAppState extends ConsumerState<DudeApp> {
           if (_introVisible)
             DudeIntro(
               ready: !ref.watch(appSettingsProvider).isLoading,
-              onDone: () => setState(() => _introVisible = false),
+              onDone: _finishIntro,
             ),
         ],
       ),
