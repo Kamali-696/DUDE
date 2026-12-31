@@ -2,14 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/platform/dude_platform.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/dude_intro.dart';
 import '../features/attendance/providers/attendance_providers.dart';
+import '../features/home_widget/providers/home_widget_providers.dart';
 import '../features/notifications/providers/notification_providers.dart';
 import '../features/schedule/providers/schedule_providers.dart';
 import '../features/settings/providers/settings_providers.dart';
 import '../features/today/providers/today_providers.dart';
 import 'router/app_router.dart';
+import 'router/app_routes.dart';
 
 class DudeApp extends ConsumerStatefulWidget {
   const DudeApp({super.key, this.router, this.showIntro = false});
@@ -39,12 +42,26 @@ class _DudeAppState extends ConsumerState<DudeApp> {
     final now = DateTime.now();
     _day = DateTime(now.year, now.month, now.day);
     _lifecycle = AppLifecycleListener(onResume: _onResume);
+    _openWidgetRoute();
     if (!widget.showIntro) askForNotificationsOnce(ref);
   }
 
   void _onResume() {
     _refreshDates();
     ref.invalidate(notificationAccessProvider);
+    _openWidgetRoute();
+  }
+
+  /// Opens the screen behind the part of the home screen widget that was
+  /// tapped.
+  Future<void> _openWidgetRoute() async {
+    const allowed = {
+      AppRoutes.todayPath,
+      AppRoutes.attendancePath,
+      AppRoutes.tasksPath,
+    };
+    final route = await ref.read(dudePlatformProvider).takeRoute();
+    if (mounted && allowed.contains(route)) _router.go(route!);
   }
 
   void _finishIntro() {
@@ -79,6 +96,7 @@ class _DudeAppState extends ConsumerState<DudeApp> {
   Widget build(BuildContext context) {
     // Keep local notifications synchronized with current app data.
     ref.watch(notificationSyncProvider);
+    ref.watch(homeWidgetSyncProvider);
 
     return MaterialApp.router(
       title: 'Dude – Your Smart Personal Assistant',

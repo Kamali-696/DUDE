@@ -36,6 +36,7 @@ Classes, attendance, tasks and notes in one Android app, looked after by a small
 | **Idea Vault** | Collect ideas with a category, a priority and a status from inbox to completed. |
 | **MoodSpace** | Pick a mood and get a short quote. The otter's face and shell change to match. |
 | **Notifications** | A morning briefing, task deadlines and your own daily reminders. |
+| **Home screen widget** | Your current or next class, attendance and tasks due, kept up to date without opening the app. |
 | **Appearance** | Pastel light mode, vivid dark mode, or automatic. |
 | **Backup** | Export your data to a JSON file and restore it later. |
 

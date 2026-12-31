@@ -80,5 +80,19 @@ void main() {
       );
     }
     await save(tile(512), 512, 1, 'assets/branding/logo.png');
+
+    // The otters on the home screen widget; names match DudeWidget.kt.
+    for (final (name, look) in const [
+      ('ready', MascotLook.cheerful),
+      ('excited', MascotLook.delighted),
+      ('relaxed', MascotLook.relaxed),
+    ]) {
+      await save(
+        Center(child: DudeMascot(look: look, size: 90)),
+        96,
+        3,
+        '$_res/drawable-nodpi/widget_otter_$name.png',
+      );
+    }
   });
 }

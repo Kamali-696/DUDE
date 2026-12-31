@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="launch_background">#12112A</color>
+    <color name="widget_start">#2B3A8C</color>
+    <color name="widget_middle">#3A2F7A</color>
+    <color name="widget_end">#5A2F68</color>
+    <color name="widget_ink">#FFFFFF</color>
+    <color name="widget_ink_soft">#D5D0F0</color>
+    <color name="widget_accent">#FFD37A</color>
+    <color name="widget_pill">#33FFFFFF</color>
 </resources>

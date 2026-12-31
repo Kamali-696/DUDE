@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Your next class, attendance and tasks due</string>
+    <string name="widget_label">NEXT CLASS</string>
+    <string name="widget_title">Your day at a glance</string>
+    <string name="widget_detail">Open Dude to fill me in</string>
+    <string name="widget_attendance">Attendance</string>
+    <string name="widget_tasks">Tasks</string>
+</resources>

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform/dude_platform.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_accents.dart';
 import '../../core/widgets/dude_feature_header.dart';
@@ -317,6 +318,11 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.lg),
 
+                  const DudeSectionHeader(title: 'Home Screen Widget'),
+                  const SizedBox(height: AppSpacing.xs),
+                  const _HomeWidgetSection(),
+                  const SizedBox(height: AppSpacing.lg),
+
                   const DudeSectionHeader(title: 'Backup & Restore'),
                   const SizedBox(height: AppSpacing.xs),
                   const _BackupRestoreSection(),
@@ -420,6 +426,43 @@ class _NotificationAccessTiles extends ConsumerWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _HomeWidgetSection extends ConsumerWidget {
+  const _HomeWidgetSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return DudeCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const _IconTile(Icons.widgets_rounded, DudeAccents.blue),
+        title: const Text('Next class, at a glance'),
+        subtitle: const Text('Also shows attendance and tasks due'),
+        trailing: FilledButton(
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            if (await ref.read(dudePlatformProvider).pinWidget()) return;
+            messenger
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Hold an empty spot on your home screen, tap Widgets, '
+                    'then choose Dude.',
+                  ),
+                ),
+              );
+          },
+          child: const Text('Add'),
+        ),
+      ),
     );
   }
 }
