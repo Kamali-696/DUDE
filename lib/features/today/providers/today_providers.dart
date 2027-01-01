@@ -68,6 +68,53 @@ final todayEffectiveScheduleProvider =
       );
     });
 
+/// The classes taking place on one date.
+class DayPlan {
+  const DayPlan({required this.date, required this.sessions});
+
+  final DateTime date;
+  final List<EffectiveClassSession> sessions;
+}
+
+final _upcomingExceptionsProvider = StreamProvider<List<TimetableException>>((
+  ref,
+) {
+  final today = ref.watch(todayDateProvider);
+  return ref
+      .watch(scheduleRepositoryProvider)
+      .watchExceptionsFrom(ScheduleRepository.toIsoDate(today));
+});
+
+/// Effective classes for today and the next 13 days, so the widget and the
+/// morning briefing stay right on days the app isn't opened.
+final upcomingDaysProvider = Provider<AsyncValue<List<DayPlan>>>((ref) {
+  final today = ref.watch(todayDateProvider);
+  final entries = ref.watch(allTimetableEntriesProvider).asData?.value;
+  final exceptions = ref.watch(_upcomingExceptionsProvider).asData?.value;
+  if (entries == null || exceptions == null) return const AsyncValue.loading();
+
+  return AsyncValue.data([
+    for (var i = 0; i < 14; i++)
+      () {
+        final date = DateTime(today.year, today.month, today.day + i);
+        final isoDate = ScheduleRepository.toIsoDate(date);
+        return DayPlan(
+          date: date,
+          sessions: ScheduleRepository.buildEffectiveSchedule(
+            recurring: [
+              for (final e in entries)
+                if (e.dayOfWeek == date.weekday) e,
+            ],
+            exceptions: [
+              for (final e in exceptions)
+                if (e.date == isoDate) e,
+            ],
+          ),
+        );
+      }(),
+  ]);
+});
+
 int _priorityRank(String priority) {
   return switch (priority) {
     TaskPriority.high => 0,
@@ -89,9 +136,8 @@ List<Task> filterAndSortTodayTasks(List<Task> tasks, DateTime today) {
   }).toList();
 
   filtered.sort((a, b) {
-    final byPriority = _priorityRank(
-      a.priority,
-    ).compareTo(_priorityRank(b.priority));
+    final byPriority = _priorityRank(a.priority)
+        .compareTo(_priorityRank(b.priority));
     if (byPriority != 0) return byPriority;
     return a.deadline!.compareTo(b.deadline!);
   });

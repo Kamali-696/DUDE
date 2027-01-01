@@ -562,6 +562,10 @@ class ScheduleRepository {
     return _db.timetableDao.watchExceptionsForDate(isoDate);
   }
 
+  Stream<List<TimetableException>> watchExceptionsFrom(String isoDate) {
+    return _db.timetableDao.watchExceptionsFrom(isoDate);
+  }
+
   Future<List<TimetableException>> getExceptionsForDate(String isoDate) {
     return _db.timetableDao.getExceptionsForDate(isoDate);
   }

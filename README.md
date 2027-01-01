@@ -36,8 +36,14 @@ Classes, attendance, tasks and notes in one Android app, looked after by a small
 | **Idea Vault** | Collect ideas with a category, a priority and a status from inbox to completed. |
 | **MoodSpace** | Pick a mood and get a short quote. The otter's face and shell change to match. |
 | **Notifications** | A morning briefing, task deadlines and your own daily reminders. |
+| **Home screen widget** | Your current or next class, attendance and tasks due, kept up to date without opening the app. |
 | **Appearance** | Pastel light mode, vivid dark mode, or automatic. |
 | **Backup** | Export your data to a JSON file and restore it later. |
+
+### If reminders don't arrive
+
+1. In Dude, open **Settings → Notifications**. Tap **Allow** next to any warning, then **Send a test notification**.
+2. Some phones, including realme, Xiaomi and vivo, stop apps in the background. In the phone's settings, let Dude auto-launch and run in the background.
 
 ### Your data
 
@@ -86,7 +92,7 @@ After changing a database table or DAO, regenerate the Drift code:
 dart run build_runner build
 ```
 
-The mascot and logo are drawn in code, in `lib/core/widgets/dude_mascot.dart`. After changing the logo, regenerate the launcher icons:
+The mascot and logo are drawn in code, in `lib/core/widgets/dude_mascot.dart`. After changing the mascot or logo, regenerate the launcher icons and widget images:
 
 ```sh
 flutter test tool/generate_app_icon.dart
@@ -103,7 +109,7 @@ lib/
   core/         Database, theme, utilities and shared widgets
   features/     One folder per feature: screen, data and providers
 test/           Automated tests, arranged like lib/
-tool/           Launcher icon generator
+tool/           Icon and widget image generator
 assets/         Logo and fonts
 android/        Android project, icons and launch screen
 ```

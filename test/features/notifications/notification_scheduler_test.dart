@@ -6,6 +6,8 @@ import 'package:dude/features/notifications/data/personal_reminder.dart';
 import 'package:dude/features/settings/data/settings_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/noop_notification_client.dart';
+
 class _ScheduledCall {
   const _ScheduledCall({
     required this.id,
@@ -22,11 +24,12 @@ class _ScheduledCall {
   final bool repeatDaily;
 }
 
-class _FakeNotificationClient implements LocalNotificationClient {
+class _FakeNotificationClient extends NoopNotificationClient {
   final Map<int, _ScheduledCall> scheduled = {};
   final List<int> cancelled = [];
   int cancelAllCalls = 0;
   int permissionRequests = 0;
+  int? failingId;
 
   @override
   Future<void> initialize() async {}
@@ -47,6 +50,7 @@ class _FakeNotificationClient implements LocalNotificationClient {
     required String channelName,
     bool repeatDaily = false,
   }) async {
+    if (id == failingId) throw StateError('refused');
     scheduled[id] = _ScheduledCall(
       id: id,
       title: title,
@@ -85,66 +89,75 @@ void main() {
         morningBriefingHour: 7,
         morningBriefingMinute: 30,
       ),
-      content: const MorningBriefingContent(title: 'Morning', body: 'Hello'),
+      briefingFor: (_) =>
+          const MorningBriefingContent(title: 'Morning', body: 'Hello'),
       now: now,
     );
 
     final call = client.scheduled[NotificationIds.morningBriefing];
     expect(call, isNotNull);
-    expect(call!.repeatDaily, isTrue);
+    expect(call!.repeatDaily, isFalse);
     // 7:30 AM already passed at 8:00 AM -> scheduled for next day.
     expect(call.scheduledAt, DateTime(2026, 12, 29, 7, 30));
   });
 
-  test('cancels morning briefing when disabled globally or individually', () async {
-    await scheduler.syncMorningBriefing(
-      settings: const AppSettings(notificationsEnabled: false),
-      content: const MorningBriefingContent(title: 'Morning', body: 'Hello'),
-      now: now,
-    );
-    expect(client.cancelled, contains(NotificationIds.morningBriefing));
-    expect(client.scheduled, isEmpty);
+  test(
+    'cancels morning briefing when disabled globally or individually',
+    () async {
+      await scheduler.syncMorningBriefing(
+        settings: const AppSettings(notificationsEnabled: false),
+        briefingFor: (_) =>
+            const MorningBriefingContent(title: 'Morning', body: 'Hello'),
+        now: now,
+      );
+      expect(client.cancelled, contains(NotificationIds.morningBriefing));
+      expect(client.scheduled, isEmpty);
 
-    await scheduler.syncMorningBriefing(
-      settings: const AppSettings(
-        notificationsEnabled: true,
-        morningBriefingEnabled: false,
-      ),
-      content: const MorningBriefingContent(title: 'Morning', body: 'Hello'),
-      now: now,
-    );
-    expect(client.scheduled, isEmpty);
-  });
+      await scheduler.syncMorningBriefing(
+        settings: const AppSettings(
+          notificationsEnabled: true,
+          morningBriefingEnabled: false,
+        ),
+        briefingFor: (_) =>
+            const MorningBriefingContent(title: 'Morning', body: 'Hello'),
+        now: now,
+      );
+      expect(client.scheduled, isEmpty);
+    },
+  );
 
-  test('schedules future task deadline reminder and cancels completed/past', () async {
-    final futureTask = Task(
-      id: 7,
-      title: 'Project demo',
-      description: 'Bring laptop',
-      deadline: DateTime(2026, 12, 30), // date-only -> 9:00 AM
-      priority: TaskPriority.high,
-      isCompleted: false,
-      createdAt: now,
-      isArchived: false,
-    );
+  test(
+    'schedules future task deadline reminder and cancels completed/past',
+    () async {
+      final futureTask = Task(
+        id: 7,
+        title: 'Project demo',
+        description: 'Bring laptop',
+        deadline: DateTime(2026, 12, 30), // date-only -> 9:00 AM
+        priority: TaskPriority.high,
+        isCompleted: false,
+        createdAt: now,
+        isArchived: false,
+      );
 
-    await scheduler.syncTaskReminder(
-      task: futureTask,
-      settings: const AppSettings(),
-      now: now,
-    );
-    final call = client.scheduled[NotificationIds.forTask(7)];
-    expect(call, isNotNull);
-    expect(call!.scheduledAt, DateTime(2026, 12, 30, 9, 0));
+      await scheduler.syncTaskReminder(
+        task: futureTask,
+        settings: const AppSettings(),
+        now: now,
+      );
+      final call = client.scheduled[NotificationIds.forTask(7)];
+      expect(call, isNotNull);
+      expect(call!.scheduledAt, DateTime(2026, 12, 30, 9, 0));
 
-    // Completing task cancels reminder.
-    await scheduler.syncTaskReminder(
-      task: futureTask.copyWith(isCompleted: true),
-      settings: const AppSettings(),
-      now: now,
-    );
-    expect(client.scheduled.containsKey(NotificationIds.forTask(7)), isFalse);
-  });
+      // Completing task cancels reminder.
+      await scheduler.syncTaskReminder(
+        task: futureTask.copyWith(isCompleted: true),
+        settings: const AppSettings(),
+        now: now,
+      );
+      expect(client.scheduled.containsKey(NotificationIds.forTask(7)), isFalse);
+    },
+  );
 
   test('schedules and cancels customizable personal reminders', () async {
     const reminder = PersonalReminder(
@@ -174,72 +187,109 @@ void main() {
     );
   });
 
-  test('syncAll replaces briefing with fresh content and clears when disabled', () async {
-    final task = Task(
-      id: 1,
-      title: 'Read ch 4',
-      description: '',
-      deadline: DateTime(2026, 12, 29, 10, 0),
-      priority: TaskPriority.high,
-      isCompleted: false,
-      createdAt: now,
-      isArchived: false,
-    );
-    const reminder = PersonalReminder(
-      id: 2,
-      title: 'Stretch',
-      hour: 16,
-      minute: 0,
+  test(
+    'syncAll replaces briefing with fresh content and clears when disabled',
+    () async {
+      final task = Task(
+        id: 1,
+        title: 'Read ch 4',
+        description: '',
+        deadline: DateTime(2026, 12, 29, 10, 0),
+        priority: TaskPriority.high,
+        isCompleted: false,
+        createdAt: now,
+        isArchived: false,
+      );
+      const reminder = PersonalReminder(
+        id: 2,
+        title: 'Stretch',
+        hour: 16,
+        minute: 0,
+      );
+
+      await scheduler.syncAll(
+        settings: const AppSettings(),
+        briefingFor: (_) => const MorningBriefingContent(
+          title: 'Morning',
+          body: 'Initial schedule',
+        ),
+        tasks: [task],
+        personalReminders: [reminder],
+        now: now,
+      );
+      expect(
+        client.scheduled[NotificationIds.morningBriefing]?.body,
+        'Initial schedule',
+      );
+      expect(client.scheduled.containsKey(NotificationIds.forTask(1)), isTrue);
+      expect(
+        client.scheduled.containsKey(NotificationIds.forPersonalReminder(2)),
+        isTrue,
+      );
+
+      // Re-sync with updated data -> briefing content refreshes immediately.
+      await scheduler.syncAll(
+        settings: const AppSettings(),
+        briefingFor: (_) => const MorningBriefingContent(
+          title: 'Morning',
+          body: 'Updated with extra class',
+        ),
+        tasks: [task],
+        personalReminders: [reminder],
+        now: now,
+      );
+      expect(
+        client.scheduled[NotificationIds.morningBriefing]?.body,
+        'Updated with extra class',
+      );
+
+      // Disabling notifications globally cancels everything.
+      await scheduler.syncAll(
+        settings: const AppSettings(notificationsEnabled: false),
+        briefingFor: (_) =>
+            const MorningBriefingContent(title: 'Morning', body: 'Ignored'),
+        tasks: [task],
+        personalReminders: [reminder],
+        now: now,
+      );
+      expect(client.cancelAllCalls, 1);
+      expect(client.scheduled, isEmpty);
+    },
+  );
+
+  test('writes a briefing for each morning, then a daily fallback', () async {
+    await scheduler.syncMorningBriefing(
+      settings: const AppSettings(),
+      briefingFor: (day) =>
+          MorningBriefingContent(title: 'Morning', body: '${day.day}'),
+      now: now,
     );
 
+    expect(client.scheduled, hasLength(NotificationIds.briefingDays + 1));
+    // 7:00 has passed today, so the first is tomorrow; each has its own text.
+    expect(client.scheduled[1000]!.scheduledAt, DateTime(2026, 12, 29, 7));
+    expect(client.scheduled[1000]!.body, '29');
+    expect(client.scheduled[1003]!.scheduledAt, DateTime(2027, 1, 1, 7));
+    expect(client.scheduled[1003]!.body, '1');
+    final fallback = client.scheduled[NotificationIds.briefingFallback]!;
+    expect(fallback.repeatDaily, isTrue);
+    expect(fallback.scheduledAt, DateTime(2027, 1, 5, 7));
+  });
+
+  test('one failing reminder does not stop the rest', () async {
+    client.failingId = NotificationIds.morningBriefing;
     await scheduler.syncAll(
       settings: const AppSettings(),
-      morningBriefing: const MorningBriefingContent(
-        title: 'Morning',
-        body: 'Initial schedule',
-      ),
-      tasks: [task],
-      personalReminders: [reminder],
+      briefingFor: (_) => const MorningBriefingContent(title: 'M', body: 'B'),
+      tasks: const [],
+      personalReminders: const [
+        PersonalReminder(id: 1, title: 'Stretch', hour: 16, minute: 0),
+      ],
       now: now,
     );
     expect(
-      client.scheduled[NotificationIds.morningBriefing]?.body,
-      'Initial schedule',
+      client.scheduled.keys,
+      contains(NotificationIds.forPersonalReminder(1)),
     );
-    expect(client.scheduled.containsKey(NotificationIds.forTask(1)), isTrue);
-    expect(
-      client.scheduled.containsKey(NotificationIds.forPersonalReminder(2)),
-      isTrue,
-    );
-
-    // Re-sync with updated data -> briefing content refreshes immediately.
-    await scheduler.syncAll(
-      settings: const AppSettings(),
-      morningBriefing: const MorningBriefingContent(
-        title: 'Morning',
-        body: 'Updated with extra class',
-      ),
-      tasks: [task],
-      personalReminders: [reminder],
-      now: now,
-    );
-    expect(
-      client.scheduled[NotificationIds.morningBriefing]?.body,
-      'Updated with extra class',
-    );
-
-    // Disabling notifications globally cancels everything.
-    await scheduler.syncAll(
-      settings: const AppSettings(notificationsEnabled: false),
-      morningBriefing: const MorningBriefingContent(
-        title: 'Morning',
-        body: 'Ignored',
-      ),
-      tasks: [task],
-      personalReminders: [reminder],
-      now: now,
-    );
-    expect(client.cancelAllCalls, 1);
-    expect(client.scheduled, isEmpty);
   });
 }

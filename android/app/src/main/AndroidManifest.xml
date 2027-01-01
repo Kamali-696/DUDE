@@ -29,6 +29,17 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <receiver
+            android:exported="false"
+            android:label="Dude"
+            android:name=".DudeWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/dude_widget_info" />
+        </receiver>
         <!-- Required by flutter_local_notifications: without these receivers
              scheduled notifications never fire. -->
         <receiver

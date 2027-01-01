@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform/dude_platform.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_accents.dart';
 import '../../core/widgets/dude_feature_header.dart';
@@ -188,8 +189,11 @@ class SettingsScreen extends ConsumerWidget {
                                   .requestPermissions();
                             }
                             await notifier.setNotificationsEnabled(enabled);
+                            ref.invalidate(notificationAccessProvider);
                           },
                         ),
+                        if (settings.notificationsEnabled)
+                          const _NotificationAccessTiles(),
                         const Divider(height: 1),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
@@ -314,6 +318,11 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppSpacing.lg),
 
+                  const DudeSectionHeader(title: 'Home Screen Widget'),
+                  const SizedBox(height: AppSpacing.xs),
+                  const _HomeWidgetSection(),
+                  const SizedBox(height: AppSpacing.lg),
+
                   const DudeSectionHeader(title: 'Backup & Restore'),
                   const SizedBox(height: AppSpacing.xs),
                   const _BackupRestoreSection(),
@@ -333,6 +342,131 @@ class SettingsScreen extends ConsumerWidget {
 }
 
 /// Coloured icon square leading a settings row.
+/// Shows what the phone is blocking, how to fix it, and a test button.
+class _NotificationAccessTiles extends ConsumerWidget {
+  const _NotificationAccessTiles();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final access = ref.watch(notificationAccessProvider).value;
+    if (access == null) return const SizedBox.shrink();
+    final client = ref.watch(localNotificationClientProvider);
+    final error = Theme.of(context).colorScheme.error;
+
+    Future<void> allow() async {
+      // Android stops showing its question after two refusals; the settings
+      // page is then the only way.
+      if (!await client.requestPermissions()) {
+        await client.openSystemSettings();
+      }
+      ref.invalidate(notificationAccessProvider);
+    }
+
+    Future<void> sendTest() async {
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      try {
+        await ref.read(notificationSchedulerProvider).sendTest();
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Sent. Swipe down from the top to see it.'),
+          ),
+        );
+      } catch (error) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Could not send it: $error')),
+        );
+      }
+    }
+
+    return Column(
+      children: [
+        const Divider(height: 1),
+        if (!access.allowed)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const _IconTile(
+              Icons.notifications_off_rounded,
+              DudeAccents.coral,
+            ),
+            title: Text(
+              'Your phone is blocking Dude',
+              style: TextStyle(color: error),
+            ),
+            subtitle: const Text('Allow notifications to get reminders'),
+            trailing: FilledButton(
+              onPressed: allow,
+              child: const Text('Allow'),
+            ),
+          )
+        else ...[
+          if (!access.exact) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const _IconTile(Icons.timer_rounded, DudeAccents.sun),
+              title: const Text('Reminders may be late'),
+              subtitle: const Text(
+                'Allow alarms so they arrive at the right minute',
+              ),
+              trailing: FilledButton(
+                onPressed: () async {
+                  await client.requestExact();
+                  ref.invalidate(notificationAccessProvider);
+                },
+                child: const Text('Allow'),
+              ),
+            ),
+            const Divider(height: 1),
+          ],
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const _IconTile(Icons.send_rounded, DudeAccents.green),
+            title: const Text('Send a test notification'),
+            onTap: sendTest,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _HomeWidgetSection extends ConsumerWidget {
+  const _HomeWidgetSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return DudeCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const _IconTile(Icons.widgets_rounded, DudeAccents.blue),
+        title: const Text('Next class, at a glance'),
+        subtitle: const Text('Also shows attendance and tasks due'),
+        trailing: FilledButton(
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            if (await ref.read(dudePlatformProvider).pinWidget()) return;
+            messenger
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Hold an empty spot on your home screen, tap Widgets, '
+                    'then choose Dude.',
+                  ),
+                ),
+              );
+          },
+          child: const Text('Add'),
+        ),
+      ),
+    );
+  }
+}
+
 class _IconTile extends StatelessWidget {
   const _IconTile(this.icon, this.accent);
 
