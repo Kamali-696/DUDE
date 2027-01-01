@@ -40,10 +40,22 @@ Classes, attendance, tasks and notes in one Android app, looked after by a small
 | **Appearance** | Pastel light mode, vivid dark mode, or automatic. |
 | **Backup** | Export your data to a JSON file and restore it later. |
 
-### If reminders don't arrive
+### Set up notifications
 
-1. In Dude, open **Settings → Notifications**. Tap **Allow** next to any warning, then **Send a test notification**.
-2. Some phones, including realme, Xiaomi and vivo, stop apps in the background. In the phone's settings, let Dude auto-launch and run in the background.
+1. Open Dude and tap **Allow** when it asks to send notifications. Android blocks them until you do.
+2. Go to **More → Settings → Notifications** and choose the ones you want.
+3. If you see **Reminders may be late**, tap **Allow** so they can arrive at the exact minute.
+4. Tap **Send a test notification** to check that it works.
+
+If reminders still don't arrive, your phone may be stopping Dude in the background, as some realme, Xiaomi and vivo phones do. In the phone's settings, let Dude auto-launch and run in the background.
+
+### Add the home screen widget
+
+Go to **More → Settings → Home Screen Widget** and tap **Add**, or pick Dude from your phone's own widget list.
+
+- Tap attendance or tasks on the widget to open that screen.
+- The widget plans two weeks ahead, so open Dude at least that often to keep it up to date.
+- Its colors follow the phone's light or dark mode, not the one chosen in Dude.
 
 ### Your data
 
