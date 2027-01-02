@@ -24,8 +24,8 @@ class DudeBottomNavShell extends StatelessWidget {
   static const _tabAccents = [
     DudeAccents.sun,
     DudeAccents.blue,
+    DudeAccents.pink,
     DudeAccents.green,
-    DudeAccents.coral,
     DudeAccents.violet,
   ];
 
@@ -95,14 +95,14 @@ class DudeBottomNavShell extends StatelessWidget {
                       label: 'Schedule',
                     ),
                     NavigationDestination(
+                      icon: Icon(Icons.check_circle_outline_rounded),
+                      selectedIcon: Icon(Icons.check_circle_rounded),
+                      label: 'Tasks',
+                    ),
+                    NavigationDestination(
                       icon: Icon(Icons.fact_check_outlined),
                       selectedIcon: Icon(Icons.fact_check_rounded),
                       label: 'Attendance',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.sticky_note_2_outlined),
-                      selectedIcon: Icon(Icons.sticky_note_2_rounded),
-                      label: 'Notes',
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.grid_view_outlined),

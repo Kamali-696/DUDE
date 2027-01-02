@@ -23,9 +23,9 @@ import 'providers/tasks_providers.dart';
 /// Task Management screen (Phase 7) with CRUD, due dates, Low/Medium/High
 /// priority tags, completion toggles, and pending/completed filters.
 class TasksScreen extends ConsumerWidget {
-  const TasksScreen({super.key, required this.onBack});
+  const TasksScreen({super.key, this.onBack});
 
-  final VoidCallback onBack;
+  final VoidCallback? onBack;
 
   Future<void> _openEditor(BuildContext context, {Task? existing}) async {
     await showDialog<void>(

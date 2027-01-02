@@ -82,7 +82,7 @@ void main() {
 
     // Confirm secondary destinations are not inside the bottom bar.
     final navFinder = find.byType(NavigationBar);
-    for (final label in ['Tasks', 'Idea Vault', 'MoodSpace', 'Settings']) {
+    for (final label in ['Notes', 'Idea Vault', 'MoodSpace', 'Settings']) {
       expect(
         find.descendant(of: navFinder, matching: find.text(label)),
         findsNothing,

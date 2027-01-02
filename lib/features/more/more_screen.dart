@@ -9,7 +9,7 @@ import '../../core/widgets/dude_feature_header.dart';
 import '../../core/widgets/dude_gradient_background.dart';
 import '../../core/widgets/dude_mascot.dart';
 import '../idea_vault/providers/ideas_providers.dart';
-import '../tasks/providers/tasks_providers.dart';
+import '../notes/providers/notes_providers.dart';
 
 /// Hub for Dude's secondary destinations, laid out as a colourful bento.
 ///
@@ -18,13 +18,13 @@ import '../tasks/providers/tasks_providers.dart';
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({
     super.key,
-    required this.onOpenTasks,
+    required this.onOpenNotes,
     required this.onOpenIdeaVault,
     required this.onOpenMoodSpace,
     required this.onOpenSettings,
   });
 
-  final VoidCallback onOpenTasks;
+  final VoidCallback onOpenNotes;
   final VoidCallback onOpenIdeaVault;
   final VoidCallback onOpenMoodSpace;
   final VoidCallback onOpenSettings;
@@ -33,8 +33,7 @@ class MoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final settingsBlock = DudeAccents.slate.block(context);
-    final tasks = ref.watch(allTasksProvider).asData?.value ?? const [];
-    final pending = tasks.where((t) => !t.isCompleted).length;
+    final notes = ref.watch(notesWithImagesProvider).asData?.value.length ?? 0;
     final ideas = ref.watch(allIdeasProvider).asData?.value.length ?? 0;
 
     return DudeGradientBackground(
@@ -83,15 +82,15 @@ class MoreScreen extends ConsumerWidget {
                                 child: DudeEntrance(
                                   index: 1,
                                   child: _Tile(
-                                    title: 'Tasks',
-                                    subtitle: pending == 0
-                                        ? 'Nothing pending'
-                                        : '$pending pending',
-                                    accent: DudeAccents.pink,
-                                    onTap: onOpenTasks,
+                                    title: 'Notes',
+                                    subtitle: notes == 0
+                                        ? 'Write one down'
+                                        : '$notes saved',
+                                    accent: DudeAccents.coral,
+                                    onTap: onOpenNotes,
                                     art: const _IconArt(
-                                      icon: Icons.task_alt_rounded,
-                                      accent: DudeAccents.pink,
+                                      icon: Icons.sticky_note_2_rounded,
+                                      accent: DudeAccents.coral,
                                     ),
                                   ),
                                 ),

@@ -16,15 +16,15 @@ abstract final class AppRoutes {
   static const String attendancePath = '/attendance';
   static const String attendanceName = 'attendance';
 
-  static const String notesPath = '/notes';
-  static const String notesName = 'notes';
+  static const String tasksPath = '/tasks';
+  static const String tasksName = 'tasks';
 
   static const String morePath = '/more';
   static const String moreName = 'more';
 
   // Secondary destinations opened from More (or Today shortcut)
-  static const String tasksPath = '/tasks';
-  static const String tasksName = 'tasks';
+  static const String notesPath = '/notes';
+  static const String notesName = 'notes';
 
   static const String ideaVaultPath = '/idea-vault';
   static const String ideaVaultName = 'ideaVault';

@@ -4,6 +4,7 @@ import 'package:dude/app/router/app_router.dart';
 import 'package:dude/app/router/app_routes.dart';
 import 'package:dude/core/database/app_database.dart';
 import 'package:dude/core/database/database_provider.dart';
+import 'package:dude/features/notes/notes_screen.dart';
 import 'package:dude/features/notifications/providers/notification_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,22 +72,22 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(NavigationBar),
-          matching: find.text('Attendance'),
+          matching: find.text('Tasks'),
         ),
       );
       await _settle(tester);
       expect(navBar().selectedIndex, 2);
-      expect(find.text('Overall Attendance'), findsOneWidget);
+      expect(find.text('No pending tasks'), findsOneWidget);
 
       await tester.tap(
         find.descendant(
           of: find.byType(NavigationBar),
-          matching: find.text('Notes'),
+          matching: find.text('Attendance'),
         ),
       );
       await _settle(tester);
       expect(navBar().selectedIndex, 3);
-      expect(find.text('No notes yet'), findsOneWidget);
+      expect(find.text('Overall Attendance'), findsOneWidget);
 
       await tester.tap(
         find.descendant(
@@ -114,10 +115,7 @@ void main() {
       await _settle(tester);
       final offsetBefore = tester
           .state<ScrollableState>(
-            find.descendant(
-              of: listFinder,
-              matching: find.byType(Scrollable),
-            ),
+            find.descendant(of: listFinder, matching: find.byType(Scrollable)),
           )
           .position
           .pixels;
@@ -153,38 +151,39 @@ void main() {
       await _disposeApp(tester, router, db);
     });
 
-    testWidgets('More screen opens all 4 secondary screens and navigates back', (
-      tester,
-    ) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
-      final router = AppRouter.createRouter(
-        initialLocation: AppRoutes.morePath,
-      );
-      await tester.pumpWidget(_buildTestApp(db: db, router: router));
-      await _settle(tester);
-
-      final entries = [
-        ('Tasks', 'No pending tasks'),
-        ('Idea Vault', 'No ideas yet'),
-        ('MoodSpace', 'How are you feeling?'),
-        ('Settings', 'Minimum Attendance Threshold'),
-      ];
-
-      for (final (title, heading) in entries) {
-        await tester.ensureVisible(find.text(title));
-        await tester.tap(find.text(title));
+    testWidgets(
+      'More screen opens all 4 secondary screens and navigates back',
+      (tester) async {
+        final db = AppDatabase.forTesting(NativeDatabase.memory());
+        final router = AppRouter.createRouter(
+          initialLocation: AppRoutes.morePath,
+        );
+        await tester.pumpWidget(_buildTestApp(db: db, router: router));
         await _settle(tester);
 
-        expect(find.text(heading), findsOneWidget);
+        final entries = [
+          ('Notes', 'No notes yet'),
+          ('Idea Vault', 'No ideas yet'),
+          ('MoodSpace', 'How are you feeling?'),
+          ('Settings', 'Minimum Attendance Threshold'),
+        ];
 
-        await tester.tap(find.byTooltip('Back'));
-        await tester.pumpAndSettle();
+        for (final (title, heading) in entries) {
+          await tester.ensureVisible(find.text(title));
+          await tester.tap(find.text(title));
+          await _settle(tester);
 
-        expect(find.text('Explore Dude'), findsOneWidget);
-      }
+          expect(find.text(heading), findsOneWidget);
 
-      await _disposeApp(tester, router, db);
-    });
+          await tester.tap(find.byTooltip('Back'));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Explore Dude'), findsOneWidget);
+        }
+
+        await _disposeApp(tester, router, db);
+      },
+    );
 
     testWidgets('Today View all links navigate to matching destinations', (
       tester,
@@ -242,16 +241,20 @@ void main() {
       );
       await _settle(tester);
 
-      // Tasks (pushed above shell)
+      // Tasks
       await tapViewAllForSection('Upcoming Tasks');
       expect(find.text('No pending tasks'), findsOneWidget);
-      await tester.tap(find.byTooltip('Back'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Today'),
+        ),
+      );
       await _settle(tester);
-      expect(find.text('Upcoming Tasks'), findsOneWidget);
 
-      // Notes
+      // Notes (pushed above shell)
       await tapViewAllForSection('Quick Notes');
-      expect(find.text('No notes yet'), findsOneWidget);
+      expect(find.byType(NotesScreen), findsOneWidget);
 
       await _disposeApp(tester, router, db);
     });
@@ -261,12 +264,12 @@ void main() {
     ) async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       final router = AppRouter.createRouter(
-        initialLocation: AppRoutes.tasksPath,
+        initialLocation: AppRoutes.notesPath,
       );
       await tester.pumpWidget(_buildTestApp(db: db, router: router));
       await _settle(tester);
 
-      expect(find.text('No pending tasks'), findsOneWidget);
+      expect(find.text('No notes yet'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Back'));
       await _settle(tester);

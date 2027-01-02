@@ -35,9 +35,9 @@ Future<void> showNoteEditorDialog(
 /// Notes screen (Phase 6) with local Drift persistence, search, up to 3
 /// optional image paths per note, and delete confirmation.
 class NotesScreen extends ConsumerStatefulWidget {
-  const NotesScreen({super.key, this.onBackToToday});
+  const NotesScreen({super.key, this.onBack});
 
-  final VoidCallback? onBackToToday;
+  final VoidCallback? onBack;
 
   @override
   ConsumerState<NotesScreen> createState() => _NotesScreenState();
@@ -108,6 +108,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
               title: 'Notes',
               accent: DudeAccents.coral,
               motif: DudeMotif.petals,
+              onBack: widget.onBack,
               child: DudeTextField(
                 controller: _searchController,
                 hint: 'Search notes...',

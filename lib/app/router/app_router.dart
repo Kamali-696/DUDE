@@ -18,7 +18,7 @@ import 'app_routes.dart';
 ///
 /// Uses [StatefulShellRoute.indexedStack] for the 5 bottom navigation tabs so
 /// each destination preserves its own state and scroll position. Secondary
-/// screens (Tasks, Idea Vault, MoodSpace, Settings) open above the shell so
+/// screens (Notes, Idea Vault, MoodSpace, Settings) open above the shell so
 /// they have a natural back button and never clutter the bottom bar.
 abstract final class AppRouter {
   static void _goBackOrToday(BuildContext context) {
@@ -56,8 +56,8 @@ abstract final class AppRouter {
                         context.goNamed(AppRoutes.scheduleName),
                     onOpenAttendance: () =>
                         context.goNamed(AppRoutes.attendanceName),
-                    onOpenTasks: () => context.pushNamed(AppRoutes.tasksName),
-                    onOpenNotes: () => context.goNamed(AppRoutes.notesName),
+                    onOpenTasks: () => context.goNamed(AppRoutes.tasksName),
+                    onOpenNotes: () => context.pushNamed(AppRoutes.notesName),
                   ),
                 ),
               ],
@@ -79,6 +79,15 @@ abstract final class AppRouter {
             StatefulShellBranch(
               routes: [
                 GoRoute(
+                  path: AppRoutes.tasksPath,
+                  name: AppRoutes.tasksName,
+                  builder: (context, state) => const TasksScreen(),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
                   path: AppRoutes.attendancePath,
                   name: AppRoutes.attendanceName,
                   builder: (context, state) => AttendanceScreen(
@@ -90,21 +99,10 @@ abstract final class AppRouter {
             StatefulShellBranch(
               routes: [
                 GoRoute(
-                  path: AppRoutes.notesPath,
-                  name: AppRoutes.notesName,
-                  builder: (context, state) => NotesScreen(
-                    onBackToToday: () => context.goNamed(AppRoutes.todayName),
-                  ),
-                ),
-              ],
-            ),
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
                   path: AppRoutes.morePath,
                   name: AppRoutes.moreName,
                   builder: (context, state) => MoreScreen(
-                    onOpenTasks: () => context.pushNamed(AppRoutes.tasksName),
+                    onOpenNotes: () => context.pushNamed(AppRoutes.notesName),
                     onOpenIdeaVault: () =>
                         context.pushNamed(AppRoutes.ideaVaultName),
                     onOpenMoodSpace: () =>
@@ -125,11 +123,11 @@ abstract final class AppRouter {
               SubjectsScreen(onBack: () => _goBackOrToday(context)),
         ),
         GoRoute(
-          path: AppRoutes.tasksPath,
-          name: AppRoutes.tasksName,
+          path: AppRoutes.notesPath,
+          name: AppRoutes.notesName,
           parentNavigatorKey: rootNavigatorKey,
           builder: (context, state) =>
-              TasksScreen(onBack: () => _goBackOrToday(context)),
+              NotesScreen(onBack: () => _goBackOrToday(context)),
         ),
         GoRoute(
           path: AppRoutes.ideaVaultPath,
