@@ -58,13 +58,13 @@ void main() {
       await tester.pumpAndSettle();
 
       // Select Monday
-      await tester.tap(find.text('Mon'));
+      await tester.tap(find.text('Mon').first);
       await tester.pumpAndSettle();
       expect(find.text('Algorithms'), findsOneWidget);
       expect(find.text('Theory'), findsOneWidget);
 
       // Switch to Tuesday
-      await tester.tap(find.text('Tue'));
+      await tester.tap(find.text('Tue').first);
       await tester.pumpAndSettle();
       expect(find.text('OS Lab'), findsOneWidget);
       expect(find.text('Lab · 1 unit'), findsOneWidget);

@@ -30,6 +30,7 @@ Classes, attendance, tasks and notes in one Android app, looked after by a small
 | --- | --- |
 | **Today** | Your classes, attendance and upcoming tasks on one screen, under a sky that changes with the time of day. |
 | **Schedule** | A weekly timetable for theory and lab periods. Add extra, substitute, rescheduled or cancelled classes for a single date. |
+| **Holidays** | Choose weekly days off and add festivals or breaks by date. Today, attendance, the widget and the morning briefing then show no classes. |
 | **Attendance** | Mark classes present, absent or cancelled for any date, and tap again to undo. Compare your percentage with a minimum you choose. |
 | **Tasks** | Priorities, due dates and time slots such as 11:30 AM – 12:30 PM, with a reminder at the start. |
 | **Notes** | Searchable notes with an optional subject and up to three photos. |

@@ -43,6 +43,7 @@ final todayEffectiveScheduleProvider =
     Provider<AsyncValue<List<EffectiveClassSession>>>((ref) {
       final recurringAsync = ref.watch(todayRecurringProvider);
       final exceptionsAsync = ref.watch(todayExceptionsProvider);
+      final holidays = ref.watch(holidaysProvider).asData?.value;
 
       if (recurringAsync.hasError) {
         return AsyncValue.error(
@@ -56,13 +57,17 @@ final todayEffectiveScheduleProvider =
           exceptionsAsync.stackTrace!,
         );
       }
-      if (!recurringAsync.hasValue || !exceptionsAsync.hasValue) {
+      if (!recurringAsync.hasValue ||
+          !exceptionsAsync.hasValue ||
+          holidays == null) {
         return const AsyncValue.loading();
       }
 
       return AsyncValue.data(
         ScheduleRepository.buildEffectiveSchedule(
-          recurring: recurringAsync.requireValue,
+          recurring: holidays.isHoliday(ref.watch(todayDateProvider))
+              ? const []
+              : recurringAsync.requireValue,
           exceptions: exceptionsAsync.requireValue,
         ),
       );
@@ -70,10 +75,13 @@ final todayEffectiveScheduleProvider =
 
 /// The classes taking place on one date.
 class DayPlan {
-  const DayPlan({required this.date, required this.sessions});
+  const DayPlan({required this.date, required this.sessions, this.holiday});
 
   final DateTime date;
   final List<EffectiveClassSession> sessions;
+
+  /// The holiday's name, or null on a normal day.
+  final String? holiday;
 }
 
 final _upcomingExceptionsProvider = StreamProvider<List<TimetableException>>((
@@ -91,19 +99,24 @@ final upcomingDaysProvider = Provider<AsyncValue<List<DayPlan>>>((ref) {
   final today = ref.watch(todayDateProvider);
   final entries = ref.watch(allTimetableEntriesProvider).asData?.value;
   final exceptions = ref.watch(_upcomingExceptionsProvider).asData?.value;
-  if (entries == null || exceptions == null) return const AsyncValue.loading();
+  final holidays = ref.watch(holidaysProvider).asData?.value;
+  if (entries == null || exceptions == null || holidays == null) {
+    return const AsyncValue.loading();
+  }
 
   return AsyncValue.data([
     for (var i = 0; i < 14; i++)
       () {
         final date = DateTime(today.year, today.month, today.day + i);
         final isoDate = ScheduleRepository.toIsoDate(date);
+        final holiday = holidays.nameFor(date);
         return DayPlan(
           date: date,
+          holiday: holiday,
           sessions: ScheduleRepository.buildEffectiveSchedule(
             recurring: [
               for (final e in entries)
-                if (e.dayOfWeek == date.weekday) e,
+                if (holiday == null && e.dayOfWeek == date.weekday) e,
             ],
             exceptions: [
               for (final e in exceptions)

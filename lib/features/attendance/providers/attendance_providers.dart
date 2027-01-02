@@ -61,9 +61,7 @@ final attendanceDayRecurringProvider = StreamProvider<List<TimetableEntry>>((
   ref,
 ) {
   final date = ref.watch(selectedAttendanceDateProvider);
-  return ref
-      .watch(scheduleRepositoryProvider)
-      .watchEntriesForDay(date.weekday);
+  return ref.watch(scheduleRepositoryProvider).watchEntriesForDay(date.weekday);
 });
 
 /// Effective schedule for the selected attendance date (reusing Phase 4 logic).
@@ -71,6 +69,9 @@ final attendanceEffectiveScheduleProvider =
     Provider<AsyncValue<List<EffectiveClassSession>>>((ref) {
       final recurringAsync = ref.watch(attendanceDayRecurringProvider);
       final exceptionsAsync = ref.watch(attendanceDateExceptionsProvider);
+      final recordsAsync = ref.watch(dateAttendanceRecordsProvider);
+      final holidays = ref.watch(holidaysProvider).asData?.value;
+      final date = ref.watch(selectedAttendanceDateProvider);
 
       if (recurringAsync.hasError) {
         return AsyncValue.error(
@@ -84,13 +85,26 @@ final attendanceEffectiveScheduleProvider =
           exceptionsAsync.stackTrace!,
         );
       }
-      if (!recurringAsync.hasValue || !exceptionsAsync.hasValue) {
+      if (!recurringAsync.hasValue ||
+          !exceptionsAsync.hasValue ||
+          !recordsAsync.hasValue ||
+          holidays == null) {
         return const AsyncValue.loading();
       }
 
+      // On a holiday, keep only classes that were already marked: those still
+      // count, so they must stay visible and editable.
+      final marked = {
+        for (final r in recordsAsync.requireValue) r.timetableEntryId,
+      };
+      final isHoliday = holidays.isHoliday(date);
+
       return AsyncValue.data(
         ScheduleRepository.buildEffectiveSchedule(
-          recurring: recurringAsync.requireValue,
+          recurring: [
+            for (final e in recurringAsync.requireValue)
+              if (!isHoliday || marked.contains(e.id)) e,
+          ],
           exceptions: exceptionsAsync.requireValue,
         ),
       );

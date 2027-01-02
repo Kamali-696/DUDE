@@ -169,6 +169,7 @@ final notificationSyncProvider = Provider<void>((ref) {
   }
 
   final sessionsByDate = {for (final day in days) day.date: day.sessions};
+  final holidayByDate = {for (final day in days) day.date: day.holiday};
   final subjectsById = {for (final s in subjects) s.id: s};
   const quotes = MoodQuotes.byMood;
   final tips = quotes[MoodType.energetic]!;
@@ -176,6 +177,7 @@ final notificationSyncProvider = Provider<void>((ref) {
       MorningBriefingBuilder.build(
         settings: settings,
         todaySessions: sessionsByDate[day] ?? const [],
+        holiday: holidayByDate[day],
         subjects: subjectsById,
         dueTasks: filterAndSortTodayTasks(tasks, day),
         attendanceStats: stats,

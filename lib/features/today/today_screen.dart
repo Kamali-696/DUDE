@@ -111,6 +111,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final theme = Theme.of(context);
     final sessionsToday = scheduleAsync.asData?.value ?? const [];
     final dueTasks = tasksAsync.asData?.value ?? const [];
+    final holiday = ref.watch(holidaysProvider).asData?.value.nameFor(today);
     final nextIndex = sessionsToday.indexWhere(
       (s) => s.startTimeMinutes > minuteOfDay,
     );
@@ -156,11 +157,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 ),
                 data: (sessions) {
                   if (sessions.isEmpty) {
-                    return const _QuietCard(
+                    return _QuietCard(
                       accent: DudeAccents.blue,
                       look: MascotLook.relaxed,
-                      title: 'No classes today',
-                      message: 'Add periods or extra classes in Schedule.',
+                      title: holiday == null
+                          ? 'No classes today'
+                          : 'Holiday, no classes',
+                      message:
+                          holiday ??
+                          'Add periods or extra classes in Schedule.',
                     );
                   }
                   return Column(

@@ -18,6 +18,7 @@ import '../attendance/providers/attendance_providers.dart';
 import 'data/schedule_repository.dart';
 import 'providers/schedule_providers.dart';
 import 'widgets/exception_form_dialog.dart';
+import 'widgets/holidays_section.dart';
 import 'widgets/period_form_dialog.dart';
 
 /// Schedule & Timetable Management screen (Phase 4).
@@ -141,6 +142,14 @@ class ScheduleScreen extends ConsumerWidget {
     final allSubjectsAsync = ref.watch(allSubjectsProvider);
     final dayEntriesAsync = ref.watch(dayTimetableProvider);
     final exceptionsAsync = ref.watch(dateExceptionsProvider);
+    final isDayOff =
+        ref
+            .watch(holidaysProvider)
+            .asData
+            ?.value
+            .weekdays
+            .contains(selectedDay) ??
+        false;
 
     final theme = Theme.of(context);
     final dudeColors = DudeColors.of(context);
@@ -200,6 +209,20 @@ class ScheduleScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
+              if (isDayOff)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                  child: DudeCard(
+                    child: Text(
+                      dayEntries.isEmpty
+                          ? 'Holiday, no classes. This is one of your weekly '
+                                'days off.'
+                          : 'Holiday, no classes. The periods below are saved '
+                                'but hidden while this is a day off.',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                ),
               dayEntriesAsync.when(
                 loading: () => const Padding(
                   padding: EdgeInsets.all(AppSpacing.lg),
@@ -284,6 +307,9 @@ class ScheduleScreen extends ConsumerWidget {
                   );
                 },
               ),
+              const SizedBox(height: AppSpacing.lg),
+
+              const HolidaysSection(),
               const SizedBox(height: AppSpacing.lg),
 
               // One-Off Date Exceptions Section

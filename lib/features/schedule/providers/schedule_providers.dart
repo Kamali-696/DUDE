@@ -2,11 +2,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_provider.dart';
+import '../data/holidays.dart';
 import '../data/schedule_repository.dart';
 
 /// Repository provider backed by the shared [appDatabaseProvider].
 final scheduleRepositoryProvider = Provider<ScheduleRepository>((ref) {
   return ScheduleRepository(ref.watch(appDatabaseProvider));
+});
+
+final holidaysRepositoryProvider = Provider<HolidaysRepository>((ref) {
+  return HolidaysRepository(ref.watch(appDatabaseProvider));
+});
+
+/// Weekly days off and dated holidays.
+final holidaysProvider = StreamProvider<HolidayCalendar>((ref) {
+  return ref.watch(holidaysRepositoryProvider).watch();
 });
 
 /// Selected weekday (`1` = Monday .. `7` = Sunday) for the weekly timetable.

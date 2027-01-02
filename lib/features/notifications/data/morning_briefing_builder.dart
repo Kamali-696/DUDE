@@ -54,12 +54,17 @@ abstract final class MorningBriefingBuilder {
     required List<Task> dueTasks,
     required OverallAttendanceStats attendanceStats,
     String? motivationQuote,
+    String? holiday,
   }) {
     final sections = <String>[];
 
     if (settings.briefingIncludeSchedule) {
       if (todaySessions.isEmpty) {
-        sections.add('Schedule: No classes today.');
+        sections.add(
+          holiday == null
+              ? 'Schedule: No classes today.'
+              : 'Schedule: Holiday, no classes ($holiday).',
+        );
       } else {
         final ordered = [...todaySessions]
           ..sort((a, b) => a.startTimeMinutes.compareTo(b.startTimeMinutes));

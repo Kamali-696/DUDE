@@ -140,4 +140,15 @@ void main() {
       DateTime(2027, 1, 11, 9).millisecondsSinceEpoch,
     ]);
   });
+
+  test('a holiday says so', () {
+    final entry = WidgetTimeline.build(
+      days: [DayPlan(date: monday, sessions: const [], holiday: 'Diwali')],
+      subjects: const {},
+      tasks: const [],
+      hasTimetable: true,
+    ).first;
+    expect(entry.title, 'Holiday, no classes');
+    expect(entry.detail, 'Diwali');
+  });
 }

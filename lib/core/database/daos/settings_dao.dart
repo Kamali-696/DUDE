@@ -12,10 +12,17 @@ class SettingsDao extends DatabaseAccessor<AppDatabase>
   SettingsDao(super.db);
 
   Future<String?> getValue(String key) async {
-    final row = await (select(settings)..where((t) => t.key.equals(key)))
-        .getSingleOrNull();
+    final row = await (select(
+      settings,
+    )..where((t) => t.key.equals(key))).getSingleOrNull();
     return row?.value;
   }
+
+  Stream<String?> watchValue(String key) =>
+      (select(settings)..where((t) => t.key.equals(key)))
+          .watchSingleOrNull()
+          .map((row) => row?.value)
+          .distinct();
 
   Future<List<Setting>> getAllSettings() {
     return (select(settings)..orderBy([(t) => OrderingTerm.asc(t.key)])).get();
@@ -23,9 +30,9 @@ class SettingsDao extends DatabaseAccessor<AppDatabase>
 
   /// Inserts a new setting or updates its stored value if [key] already exists.
   Future<void> setValue(String key, String value) {
-    return into(settings).insertOnConflictUpdate(
-      SettingsCompanion.insert(key: key, value: value),
-    );
+    return into(
+      settings,
+    ).insertOnConflictUpdate(SettingsCompanion.insert(key: key, value: value));
   }
 
   Future<int> deleteValue(String key) {

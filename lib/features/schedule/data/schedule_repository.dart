@@ -4,6 +4,7 @@ import 'package:drift/native.dart' show SqliteException;
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/database_constants.dart';
+import 'holidays.dart';
 
 /// User-friendly validation error thrown by [ScheduleRepository].
 class ScheduleValidationException implements Exception {
@@ -320,12 +321,16 @@ class ScheduleRepository {
     DateTime date,
   ) async {
     final isoDate = toIsoDate(date);
-    final recurring = await _db.timetableDao.getEntriesForDay(
-      date.weekday,
-      activeOnly: true,
-    );
+    final recurring = await _recurringOn(date);
     final exceptions = await _db.timetableDao.getExceptionsForDate(isoDate);
     return buildEffectiveSchedule(recurring: recurring, exceptions: exceptions);
+  }
+
+  /// Weekly periods that run on [date]: none of them on a holiday.
+  Future<List<TimetableEntry>> _recurringOn(DateTime date) async {
+    final holidays = await HolidaysRepository(_db).load();
+    if (holidays.isHoliday(date)) return const [];
+    return _db.timetableDao.getEntriesForDay(date.weekday, activeOnly: true);
   }
 
   /// Pure helper combining recurring weekday entries and date exceptions into
@@ -437,10 +442,7 @@ class ScheduleRepository {
     int? excludingEntryId,
   }) async {
     final isoDate = toIsoDate(date);
-    final recurring = await _db.timetableDao.getEntriesForDay(
-      date.weekday,
-      activeOnly: true,
-    );
+    final recurring = await _recurringOn(date);
     final exceptions = await _db.timetableDao.getExceptionsForDate(isoDate);
     final effective = buildEffectiveSchedule(
       recurring: recurring,

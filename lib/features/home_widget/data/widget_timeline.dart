@@ -68,12 +68,20 @@ abstract final class WidgetTimeline {
           WidgetEntry(
             from: at(day.date, 0),
             label: 'TODAY',
-            title: hasTimetable ? 'No classes today' : 'Add your classes',
-            detail: hasTimetable
+            title: day.holiday != null
+                ? 'Holiday, no classes'
+                : hasTimetable
+                ? 'No classes today'
+                : 'Add your classes',
+            detail: day.holiday != null
+                ? day.holiday!
+                : hasTimetable
                 ? 'The day is yours.'
                 : 'Your next class will show up here.',
             tasks: dueText,
-            otter: hasTimetable ? WidgetOtter.relaxed : WidgetOtter.ready,
+            otter: hasTimetable || day.holiday != null
+                ? WidgetOtter.relaxed
+                : WidgetOtter.ready,
           ),
         );
         continue;

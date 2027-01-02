@@ -15,6 +15,7 @@ import '../../core/widgets/dude_feature_header.dart';
 import '../../core/widgets/dude_gradient_background.dart';
 import '../../core/widgets/dude_mascot.dart';
 import '../../core/widgets/dude_section_header.dart';
+import '../schedule/data/holidays.dart';
 import '../schedule/data/schedule_repository.dart';
 import '../schedule/providers/schedule_providers.dart';
 import '../schedule/widgets/exception_form_dialog.dart';
@@ -57,11 +58,15 @@ class AttendanceScreen extends ConsumerWidget {
   static DateTime? _previousClassDay(
     DateTime date,
     List<TimetableEntry> entries,
+    HolidayCalendar holidays,
   ) {
     final weekdays = {for (final e in entries) e.dayOfWeek};
-    for (var back = 1; back <= 7; back++) {
+    // Far enough back to get past a long break.
+    for (var back = 1; back <= 120; back++) {
       final day = DateTime(date.year, date.month, date.day - back);
-      if (weekdays.contains(day.weekday)) return day;
+      if (weekdays.contains(day.weekday) && !holidays.isHoliday(day)) {
+        return day;
+      }
     }
     return null;
   }
@@ -140,10 +145,15 @@ class AttendanceScreen extends ConsumerWidget {
                       for (final s in allSubjects)
                         if (!s.isArchived) s,
                     ];
+                    final holidays =
+                        ref.watch(holidaysProvider).asData?.value ??
+                        const HolidayCalendar();
+                    final holiday = holidays.nameFor(selectedDate);
                     final previousDay = _previousClassDay(
                       selectedDate,
                       ref.watch(allTimetableEntriesProvider).asData?.value ??
                           const [],
+                      holidays,
                     );
                     return DudeCard(
                       padding: EdgeInsets.zero,
@@ -151,11 +161,15 @@ class AttendanceScreen extends ConsumerWidget {
                         icon: Icons.fact_check_rounded,
                         look: MascotLook.relaxed,
                         badgeColor: DudeAccents.green.soft(context),
-                        title: 'No classes scheduled',
-                        description:
-                            'Your timetable has nothing on '
-                            '${FriendlyDates.short(selectedDate)}. Pick a '
-                            'class day, or add a class for just this date.',
+                        title: holiday == null
+                            ? 'No classes scheduled'
+                            : 'Holiday, no classes',
+                        description: holiday != null
+                            ? '$holiday. Nothing to mark on '
+                                  '${FriendlyDates.short(selectedDate)}.'
+                            : 'Your timetable has nothing on '
+                                  '${FriendlyDates.short(selectedDate)}. Pick a '
+                                  'class day, or add a class for just this date.',
                         action: Wrap(
                           alignment: WrapAlignment.center,
                           spacing: AppSpacing.xs,
