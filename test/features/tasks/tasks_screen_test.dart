@@ -76,4 +76,64 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
     },
   );
+
+  testWidgets('adds a task with a start and end time on a narrow phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(340, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: TasksScreen(onBack: () {}),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.text('New Task'));
+    await _settle(tester);
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextFormField),
+          )
+          .first,
+      'Java revise',
+    );
+
+    Future<void> enterTime(String button, String hour, String minute) async {
+      await tester.ensureVisible(find.text(button));
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.keyboard_outlined));
+      await tester.pumpAndSettle();
+      final boxes = find.descendant(
+        of: find.byType(TimePickerDialog),
+        matching: find.byType(TextFormField),
+      );
+      await tester.enterText(boxes.at(0), hour);
+      await tester.enterText(boxes.at(1), minute);
+      await tester.tap(find.text(int.parse(hour) == 12 ? 'PM' : 'AM'));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    await enterTime('Start time', '11', '30');
+    expect(find.text('From 11:30 AM'), findsOneWidget);
+    // The end is filled in an hour later and can be changed.
+    expect(find.text('To 12:30 PM'), findsOneWidget);
+    await enterTime('To 12:30 PM', '12', '45');
+    expect(find.text('To 12:45 PM'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await _settle(tester);
+    expect(find.text('Today, 11:30 AM – 12:45 PM'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
 }

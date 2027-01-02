@@ -24,6 +24,7 @@ import '../notes/notes_screen.dart';
 import '../notes/providers/notes_providers.dart';
 import '../schedule/data/schedule_repository.dart';
 import '../schedule/providers/schedule_providers.dart';
+import '../tasks/data/task_times.dart';
 import '../tasks/providers/tasks_providers.dart';
 import 'providers/today_providers.dart';
 import 'widgets/today_sky_hero.dart';
@@ -312,7 +313,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                       for (var i = 0; i < tasks.length; i++) ...[
                         _TodayTaskCard(
                           task: tasks[i],
-                          now: today,
+                          now: now,
                           onDone: () => ref
                               .read(tasksRepositoryProvider)
                               .setCompleted(tasks[i].id, isCompleted: true),
@@ -637,7 +638,7 @@ class _TodayTaskCard extends StatelessWidget {
       TaskPriority.low => ('Low', DudeAccents.green),
       _ => ('Medium', DudeAccents.blue),
     };
-    final isOverdue = FriendlyDates.daysBetween(now, task.deadline!) < 0;
+    final isOverdue = task.isOverdue(now);
 
     return DudeCard(
       padding: const EdgeInsets.fromLTRB(4, 6, 14, 6),
@@ -661,7 +662,7 @@ class _TodayTaskCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  FriendlyDates.due(task.deadline!, now: now),
+                  task.whenLabel(now),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: isOverdue ? theme.colorScheme.error : null,
                   ),

@@ -213,6 +213,7 @@ class BackupRepository {
               'title': r.title,
               'description': r.description,
               'deadline': r.deadline?.toIso8601String(),
+              'startsAt': r.startsAt?.toIso8601String(),
               'priority': r.priority,
               'isCompleted': r.isCompleted,
               'createdAt': r.createdAt.toIso8601String(),
@@ -259,9 +260,7 @@ class BackupRepository {
     try {
       decoded = jsonDecode(rawJson);
     } on FormatException {
-      throw const BackupFormatException(
-        'The selected file is not valid JSON.',
-      );
+      throw const BackupFormatException('The selected file is not valid JSON.');
     }
 
     if (decoded is! Map<String, dynamic>) {
@@ -271,16 +270,12 @@ class BackupRepository {
     }
 
     if (decoded['app'] != kBackupAppId) {
-      throw const BackupFormatException(
-        'This file is not a Dude backup.',
-      );
+      throw const BackupFormatException('This file is not a Dude backup.');
     }
 
     final formatVersion = decoded['formatVersion'];
     if (formatVersion is! int || formatVersion > kBackupFormatVersion) {
-      throw const BackupFormatException(
-        'Unsupported backup format version.',
-      );
+      throw const BackupFormatException('Unsupported backup format version.');
     }
 
     final schemaVersion = decoded['schemaVersion'];
@@ -366,7 +361,9 @@ class BackupRepository {
             _optionalInt(row, 'endTimeMinutes', _tableTimetableExceptions),
           ),
           isLab: Value(_requireBool(row, 'isLab', _tableTimetableExceptions)),
-          reason: Value(_optionalString(row, 'reason', _tableTimetableExceptions)),
+          reason: Value(
+            _optionalString(row, 'reason', _tableTimetableExceptions),
+          ),
           createdAt: Value(
             _requireDateTime(row, 'createdAt', _tableTimetableExceptions),
           ),
@@ -388,7 +385,9 @@ class BackupRepository {
           timetableExceptionId: Value(
             _optionalInt(row, 'timetableExceptionId', _tableAttendanceRecords),
           ),
-          remarks: Value(_optionalString(row, 'remarks', _tableAttendanceRecords)),
+          remarks: Value(
+            _optionalString(row, 'remarks', _tableAttendanceRecords),
+          ),
           createdAt: Value(
             _requireDateTime(row, 'createdAt', _tableAttendanceRecords),
           ),
@@ -430,6 +429,8 @@ class BackupRepository {
           title: _requireNonEmptyString(row, 'title', _tableTasks),
           description: Value(_requireString(row, 'description', _tableTasks)),
           deadline: Value(_optionalDateTime(row, 'deadline', _tableTasks)),
+          // Missing in backups made before tasks had start times.
+          startsAt: Value(_optionalDateTime(row, 'startsAt', _tableTasks)),
           priority: Value(_requireString(row, 'priority', _tableTasks)),
           isCompleted: Value(_requireBool(row, 'isCompleted', _tableTasks)),
           createdAt: Value(_requireDateTime(row, 'createdAt', _tableTasks)),

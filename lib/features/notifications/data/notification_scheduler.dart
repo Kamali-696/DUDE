@@ -6,6 +6,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../../core/database/app_database.dart';
 import '../../../core/platform/dude_platform.dart';
 import '../../settings/data/settings_repository.dart';
+import '../../tasks/data/task_times.dart';
 import 'morning_briefing_builder.dart';
 import 'personal_reminder.dart';
 
@@ -283,7 +284,8 @@ class NotificationScheduler {
 
   /// Schedules or cancels a deadline reminder for [task].
   ///
-  /// Date-only deadlines (00:00) default to 9:00 AM on the due date.
+  /// Planned tasks remind when they start. Date-only deadlines (00:00) default
+  /// to 9:00 AM on the due date.
   Future<void> syncTaskReminder({
     required Task task,
     required AppSettings settings,
@@ -299,9 +301,11 @@ class NotificationScheduler {
     }
 
     final due = task.deadline!;
-    final scheduledAt = (due.hour == 0 && due.minute == 0)
-        ? DateTime(due.year, due.month, due.day, 9, 0)
-        : due;
+    final start = task.startsAt;
+    final scheduledAt =
+        start ??
+        (task.hasTime ? due : DateTime(due.year, due.month, due.day, 9, 0));
+    final description = task.description.trim();
 
     if (!scheduledAt.isAfter(now ?? DateTime.now())) {
       await client.cancel(id);
@@ -310,10 +314,16 @@ class NotificationScheduler {
 
     await client.scheduleNotification(
       id: id,
-      title: 'Task Due: ${task.title}',
-      body: task.description.trim().isNotEmpty
-          ? task.description.trim()
-          : 'Tap to review this task in Dude.',
+      title: start == null
+          ? 'Task Due: ${task.title}'
+          : 'Time to start: ${task.title}',
+      body: [
+        if (start != null) task.timeLabel!,
+        if (description.isNotEmpty)
+          description
+        else if (start == null)
+          'Tap to review this task in Dude.',
+      ].join('\n'),
       scheduledAt: scheduledAt,
       channelId: tasksChannelId,
       channelName: tasksChannelName,

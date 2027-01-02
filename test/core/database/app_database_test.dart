@@ -16,9 +16,9 @@ void main() {
   });
 
   test(
-    'initializes with schema v3, foreign keys ON, and no fake data',
+    'initializes with schema v4, foreign keys ON, and no fake data',
     () async {
-      expect(db.schemaVersion, 3);
+      expect(db.schemaVersion, 4);
 
       final fkResult = await db.customSelect('PRAGMA foreign_keys').getSingle();
       expect(fkResult.data.values.first, 1);
@@ -486,5 +486,45 @@ void main() {
       await db.settingsDao.deleteValue('theme_mode');
       expect(await db.settingsDao.getValue('theme_mode'), isNull);
     });
+  });
+
+  test('upgrading from v3 keeps tasks and adds an empty start time', () async {
+    final old = AppDatabase.forTesting(
+      NativeDatabase.memory(
+        setup: (raw) => raw.execute("""
+          CREATE TABLE tasks (
+            id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            deadline INTEGER NULL,
+            priority TEXT NOT NULL DEFAULT 'medium',
+            is_completed INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL DEFAULT 0,
+            is_archived INTEGER NOT NULL DEFAULT 0
+          );
+          INSERT INTO tasks (title, deadline, priority)
+          VALUES ('Old task', 1800000000, 'high');
+          PRAGMA user_version = 3;
+        """),
+      ),
+    );
+    addTearDown(old.close);
+
+    final task = (await old.tasksDao.getAllTasks()).single;
+    expect(task.title, 'Old task');
+    expect(task.priority, 'high');
+    expect(
+      task.deadline,
+      DateTime.fromMillisecondsSinceEpoch(1800000000 * 1000),
+    );
+    expect(task.startsAt, isNull);
+
+    await old.tasksDao.updateTask(
+      task.copyWith(startsAt: Value(DateTime(2027, 1, 5, 11, 30))),
+    );
+    expect(
+      (await old.tasksDao.getTaskById(task.id))!.startsAt,
+      DateTime(2027, 1, 5, 11, 30),
+    );
   });
 }

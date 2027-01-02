@@ -4,7 +4,7 @@ import 'package:drift/drift.dart';
 ///
 /// Bump this integer whenever tables or columns change, then add the
 /// corresponding upgrade step inside [buildAppMigrationStrategy].
-const int kAppDatabaseSchemaVersion = 3;
+const int kAppDatabaseSchemaVersion = 4;
 
 /// Builds Drift's [MigrationStrategy] with foreign-key enforcement enabled.
 ///
@@ -49,6 +49,12 @@ MigrationStrategy buildAppMigrationStrategy(GeneratedDatabase db) {
         await db.customStatement('DROP TABLE subjects');
         await db.customStatement('ALTER TABLE subjects_v3 RENAME TO subjects');
         await db.customStatement('PRAGMA foreign_keys = ON');
+      }
+      if (from < 4) {
+        // Safe additive upgrade: existing tasks have no start time.
+        await db.customStatement(
+          'ALTER TABLE tasks ADD COLUMN starts_at INTEGER NULL',
+        );
       }
     },
     beforeOpen: (OpeningDetails details) async {

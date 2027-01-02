@@ -8,7 +8,12 @@ class Tasks extends Table {
 
   TextColumn get description => text().withDefault(const Constant(''))();
 
+  /// When the task is due or, if [startsAt] is set, when it ends.
+  /// A time of 00:00 means no particular time that day.
   DateTimeColumn get deadline => dateTime().nullable()();
+
+  /// Start of a planned time slot, on the same day as [deadline].
+  DateTimeColumn get startsAt => dateTime().nullable()();
 
   TextColumn get priority => text().withDefault(const Constant('medium'))();
 

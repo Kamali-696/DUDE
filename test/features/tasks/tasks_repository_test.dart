@@ -1,6 +1,8 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:dude/core/database/app_database.dart';
 import 'package:dude/core/database/database_constants.dart';
+import 'package:dude/features/tasks/data/task_times.dart';
 import 'package:dude/features/tasks/data/tasks_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -88,5 +90,47 @@ void main() {
       [id2],
     );
     expect(TasksRepository.filterTasks(all, TaskFilter.all), hasLength(2));
+  });
+
+  test('saves a time slot and words it for the reader', () async {
+    final id = await repo.createTask(
+      title: 'Java revise',
+      startsAt: DateTime(2027, 1, 5, 11, 30),
+      deadline: DateTime(2027, 1, 5, 12, 30),
+    );
+    final task = (await repo.getTaskById(id))!;
+    expect(
+      task.whenLabel(DateTime(2027, 1, 5, 9)),
+      'Today, 11:30 AM – 12:30 PM',
+    );
+    expect(task.whenLabel(DateTime(2027, 1, 6)), 'Overdue by 1 day');
+    expect(task.isOverdue(DateTime(2027, 1, 5, 12)), isFalse);
+    expect(task.isOverdue(DateTime(2027, 1, 5, 13)), isTrue);
+
+    // A date without a time is late only once the day is over.
+    final dateOnly = task.copyWith(
+      deadline: Value(DateTime(2027, 1, 5)),
+      startsAt: const Value(null),
+    );
+    expect(dateOnly.whenLabel(DateTime(2027, 1, 5, 20)), 'Due today');
+    expect(dateOnly.isOverdue(DateTime(2027, 1, 5, 20)), isFalse);
+  });
+
+  test('rejects a time slot that ends before it starts', () {
+    for (final end in [
+      null,
+      DateTime(2027, 1, 5, 11),
+      DateTime(2027, 1, 5, 11, 30),
+      DateTime(2027, 1, 6, 1),
+    ]) {
+      expect(
+        () => repo.createTask(
+          title: 'Java revise',
+          startsAt: DateTime(2027, 1, 5, 11, 30),
+          deadline: end,
+        ),
+        throwsA(isA<TaskValidationException>()),
+      );
+    }
   });
 }

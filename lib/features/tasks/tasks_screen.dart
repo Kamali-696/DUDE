@@ -16,6 +16,7 @@ import '../../core/widgets/dude_empty_state.dart';
 import '../../core/widgets/dude_gradient_background.dart';
 import '../../core/widgets/dude_text_field.dart';
 import '../schedule/data/schedule_repository.dart';
+import 'data/task_times.dart';
 import 'data/tasks_repository.dart';
 import 'providers/tasks_providers.dart';
 
@@ -252,10 +253,8 @@ class _TaskCard extends StatelessWidget {
       _ => ('Medium', DudeAccents.blue),
     };
 
-    final overdue =
-        !task.isCompleted &&
-        task.deadline != null &&
-        FriendlyDates.daysBetween(DateTime.now(), task.deadline!) < 0;
+    final now = DateTime.now();
+    final overdue = task.isOverdue(now);
 
     return DudeCard(
       onTap: onTap,
@@ -312,13 +311,13 @@ class _TaskCard extends StatelessWidget {
                       if (task.deadline != null)
                         DudeTag.soft(
                           context,
-                          label: task.isCompleted
-                              ? FriendlyDates.short(task.deadline!)
-                              : FriendlyDates.due(task.deadline!),
+                          label: task.whenLabel(now),
                           accent: overdue
                               ? DudeAccents.coral
                               : DudeAccents.slate,
-                          icon: Icons.event_rounded,
+                          icon: task.hasTime
+                              ? Icons.schedule_rounded
+                              : Icons.event_rounded,
                         ),
                     ],
                   ),
@@ -350,7 +349,9 @@ class _TaskEditorDialogState extends ConsumerState<_TaskEditorDialog> {
   late final TextEditingController _titleController;
   late final TextEditingController _descriptionController;
   late String _priority;
-  DateTime? _deadline;
+  DateTime? _date;
+  TimeOfDay? _start;
+  TimeOfDay? _end;
   String? _error;
   bool _saving = false;
 
@@ -364,8 +365,18 @@ class _TaskEditorDialogState extends ConsumerState<_TaskEditorDialog> {
       text: widget.existing?.description ?? '',
     );
     _priority = widget.existing?.priority ?? TaskPriority.medium;
-    _deadline = widget.existing?.deadline;
+    final existing = widget.existing;
+    final deadline = existing?.deadline;
+    if (deadline != null) {
+      _date = DateTime(deadline.year, deadline.month, deadline.day);
+      if (existing!.hasTime) _end = TimeOfDay.fromDateTime(deadline);
+      final startsAt = existing.startsAt;
+      if (startsAt != null) _start = TimeOfDay.fromDateTime(startsAt);
+    }
   }
+
+  static String _clock(TimeOfDay t) =>
+      ScheduleRepository.formatMinutes(_minutes(t));
 
   @override
   void dispose() {
@@ -378,13 +389,71 @@ class _TaskEditorDialogState extends ConsumerState<_TaskEditorDialog> {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: _deadline ?? now,
+      initialDate: _date ?? now,
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
     );
     if (picked != null) {
-      setState(() => _deadline = picked);
+      setState(() => _date = picked);
     }
+  }
+
+  static int _minutes(TimeOfDay t) => t.hour * 60 + t.minute;
+
+  static TimeOfDay _fromMinutes(int minutes) {
+    final m = minutes.clamp(0, 23 * 60 + 59);
+    return TimeOfDay(hour: m ~/ 60, minute: m % 60);
+  }
+
+  DateTime _today() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  DateTime? _at(TimeOfDay? time) => _date == null || time == null
+      ? null
+      : DateTime(_date!.year, _date!.month, _date!.day, time.hour, time.minute);
+
+  /// Picks the start, keeping the task's length (one hour for a new slot).
+  Future<void> _pickStart() async {
+    final picked = await showTimePicker(
+      context: context,
+      helpText: 'Start time',
+      initialTime: _start ?? _fromMinutes((TimeOfDay.now().hour + 1) * 60),
+    );
+    if (picked == null) return;
+    setState(() {
+      final length = _start != null && _end != null
+          ? _minutes(_end!) - _minutes(_start!)
+          : 60;
+      if (_start != null ||
+          _end == null ||
+          _minutes(_end!) <= _minutes(picked)) {
+        _end = _fromMinutes(_minutes(picked) + length);
+      }
+      _start = picked;
+      _date ??= _today();
+      _error = null;
+    });
+  }
+
+  Future<void> _pickEnd() async {
+    final picked = await showTimePicker(
+      context: context,
+      helpText: 'End time',
+      initialTime: _end ?? _fromMinutes((TimeOfDay.now().hour + 1) * 60),
+    );
+    if (picked == null) return;
+    setState(() {
+      if (_minutes(picked) == 0) {
+        // 00:00 is the start of the day, so it can't end anything.
+        _error = 'For the end of the day, choose 11:59 PM.';
+        return;
+      }
+      _end = picked;
+      _date ??= _today();
+      _error = null;
+    });
   }
 
   Future<void> _save() async {
@@ -398,7 +467,8 @@ class _TaskEditorDialogState extends ConsumerState<_TaskEditorDialog> {
         await repo.createTask(
           title: _titleController.text,
           description: _descriptionController.text,
-          deadline: _deadline,
+          deadline: _at(_end) ?? _date,
+          startsAt: _at(_start),
           priority: _priority,
         );
       } else {
@@ -406,7 +476,8 @@ class _TaskEditorDialogState extends ConsumerState<_TaskEditorDialog> {
           existing: widget.existing!,
           title: _titleController.text,
           description: _descriptionController.text,
-          deadline: _deadline,
+          deadline: _at(_end) ?? _date,
+          startsAt: _at(_start),
           priority: _priority,
         );
       }
@@ -434,7 +505,7 @@ class _TaskEditorDialogState extends ConsumerState<_TaskEditorDialog> {
             DudeTextField(
               controller: _titleController,
               label: 'Title',
-              hint: 'e.g. Submit OS assignment',
+              hint: 'e.g. Java revision',
             ),
             const SizedBox(height: AppSpacing.md),
             DudeTextField(
@@ -467,17 +538,52 @@ class _TaskEditorDialogState extends ConsumerState<_TaskEditorDialog> {
                     onPressed: _pickDueDate,
                     icon: const Icon(Icons.event_rounded, size: 18),
                     label: Text(
-                      _deadline == null
-                          ? 'Set due date'
-                          : 'Due ${ScheduleRepository.toIsoDate(_deadline!)}',
+                      _date == null
+                          ? 'Set date'
+                          : FriendlyDates.dayWithRelative(_date!),
                     ),
                   ),
                 ),
-                if (_deadline != null)
+                if (_date != null)
                   IconButton(
-                    tooltip: 'Clear due date',
+                    tooltip: 'Clear date',
                     icon: const Icon(Icons.close_rounded, size: 18),
-                    onPressed: () => setState(() => _deadline = null),
+                    onPressed: () => setState(() {
+                      _date = null;
+                      _start = null;
+                      _end = null;
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: _TimeButton(
+                    label: _start == null
+                        ? 'Start time'
+                        : 'From ${_clock(_start!)}',
+                    onPressed: _pickStart,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: _TimeButton(
+                    label: _end == null
+                        ? 'End time'
+                        : '${_start == null ? 'By' : 'To'} ${_clock(_end!)}',
+                    onPressed: _pickEnd,
+                  ),
+                ),
+                if (_start != null || _end != null)
+                  IconButton(
+                    tooltip: 'Clear time',
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    onPressed: () => setState(() {
+                      _start = null;
+                      _end = null;
+                    }),
                   ),
               ],
             ),
@@ -505,4 +611,20 @@ class _TaskEditorDialogState extends ConsumerState<_TaskEditorDialog> {
       ],
     );
   }
+}
+
+class _TimeButton extends StatelessWidget {
+  const _TimeButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+    ),
+    child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+  );
 }

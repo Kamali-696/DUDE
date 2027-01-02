@@ -3,6 +3,7 @@ import '../../attendance/data/attendance_repository.dart';
 import '../../mood_space/data/mood_quotes.dart';
 import '../../schedule/data/schedule_repository.dart';
 import '../../settings/data/settings_repository.dart';
+import '../../tasks/data/task_times.dart';
 
 /// Formatted notification payload for the daily morning briefing.
 class MorningBriefingContent {
@@ -36,7 +37,9 @@ abstract final class MorningBriefingBuilder {
       final currentEnd = orderedSessions[i].endTimeMinutes;
       final nextStart = orderedSessions[i + 1].startTimeMinutes;
       if (nextStart - currentEnd >= minFreeGapMinutes) {
-        gaps.add(FreePeriodGap(startMinutes: currentEnd, endMinutes: nextStart));
+        gaps.add(
+          FreePeriodGap(startMinutes: currentEnd, endMinutes: nextStart),
+        );
       }
     }
     return gaps;
@@ -86,8 +89,16 @@ abstract final class MorningBriefingBuilder {
       if (dueTasks.isEmpty) {
         sections.add('Tasks: No due tasks today.');
       } else {
-        final preview = dueTasks.take(2).map((t) => t.title).join(', ');
-        final suffix = dueTasks.length > 2 ? ' +${dueTasks.length - 2} more' : '';
+        final preview = dueTasks
+            .take(2)
+            .map(
+              (t) =>
+                  t.timeLabel == null ? t.title : '${t.title} (${t.timeLabel})',
+            )
+            .join(', ');
+        final suffix = dueTasks.length > 2
+            ? ' +${dueTasks.length - 2} more'
+            : '';
         sections.add('Tasks (${dueTasks.length} due): $preview$suffix');
       }
     }
@@ -114,9 +125,6 @@ abstract final class MorningBriefingBuilder {
         ? 'Have a calm, productive day!'
         : sections.join('\n');
 
-    return MorningBriefingContent(
-      title: 'Good morning from Dude',
-      body: body,
-    );
+    return MorningBriefingContent(title: 'Good morning from Dude', body: body);
   }
 }

@@ -292,4 +292,28 @@ void main() {
       contains(NotificationIds.forPersonalReminder(1)),
     );
   });
+
+  test('a planned task reminds when it starts', () async {
+    final client = _FakeNotificationClient();
+    final task = Task(
+      id: 9,
+      title: 'Java revise',
+      description: '',
+      startsAt: DateTime(2027, 1, 5, 11, 30),
+      deadline: DateTime(2027, 1, 5, 12, 30),
+      priority: TaskPriority.medium,
+      isCompleted: false,
+      createdAt: DateTime(2027),
+      isArchived: false,
+    );
+    await NotificationScheduler(client: client).syncTaskReminder(
+      task: task,
+      settings: const AppSettings(),
+      now: DateTime(2027, 1, 5, 9),
+    );
+    final call = client.scheduled[NotificationIds.forTask(9)]!;
+    expect(call.scheduledAt, DateTime(2027, 1, 5, 11, 30));
+    expect(call.title, 'Time to start: Java revise');
+    expect(call.body, '11:30 AM – 12:30 PM');
+  });
 }

@@ -35,9 +35,15 @@ class TasksRepository {
     required String title,
     String description = '',
     DateTime? deadline,
+    DateTime? startsAt,
     String priority = TaskPriority.medium,
   }) {
-    final cleanTitle = _validate(title: title, priority: priority);
+    final cleanTitle = _validate(
+      title: title,
+      priority: priority,
+      deadline: deadline,
+      startsAt: startsAt,
+    );
     final cleanDescription = description.trim();
 
     return _db.tasksDao.insertTask(
@@ -45,6 +51,7 @@ class TasksRepository {
         title: cleanTitle,
         description: Value(cleanDescription),
         deadline: deadline == null ? const Value.absent() : Value(deadline),
+        startsAt: Value(startsAt),
         priority: Value(priority),
       ),
     );
@@ -55,9 +62,15 @@ class TasksRepository {
     required String title,
     String description = '',
     DateTime? deadline,
+    DateTime? startsAt,
     required String priority,
   }) {
-    final cleanTitle = _validate(title: title, priority: priority);
+    final cleanTitle = _validate(
+      title: title,
+      priority: priority,
+      deadline: deadline,
+      startsAt: startsAt,
+    );
     final cleanDescription = description.trim();
 
     return _db.tasksDao.updateTask(
@@ -65,6 +78,7 @@ class TasksRepository {
         title: cleanTitle,
         description: cleanDescription,
         deadline: Value(deadline),
+        startsAt: Value(startsAt),
         priority: priority,
       ),
     );
@@ -87,13 +101,27 @@ class TasksRepository {
     };
   }
 
-  String _validate({required String title, required String priority}) {
+  String _validate({
+    required String title,
+    required String priority,
+    DateTime? deadline,
+    DateTime? startsAt,
+  }) {
     final cleanTitle = title.trim();
     if (cleanTitle.isEmpty) {
       throw const TaskValidationException('Task title cannot be empty.');
     }
     if (!TaskPriority.all.contains(priority)) {
       throw TaskValidationException('Invalid priority: $priority');
+    }
+    if (startsAt != null &&
+        (deadline == null ||
+            !deadline.isAfter(startsAt) ||
+            deadline.day != startsAt.day ||
+            deadline.difference(startsAt).inHours >= 24)) {
+      throw const TaskValidationException(
+        'The end time must be after the start time, on the same day.',
+      );
     }
     return cleanTitle;
   }

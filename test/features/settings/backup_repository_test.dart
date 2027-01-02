@@ -95,6 +95,7 @@ void main() {
           TasksCompanion.insert(
             title: 'Submit Lab 4',
             deadline: Value(DateTime(2026, 12, 30, 17, 0)),
+            startsAt: Value(DateTime(2026, 12, 30, 16, 0)),
             priority: const Value('high'),
           ),
         );
